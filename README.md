@@ -2,8 +2,6 @@
 
 Context Studio is a document question-answering workspace built with Next.js, Supabase, pgvector, and local Ollama models. It extracts text, indexes passages as vectors, and answers questions using passages the signed-in user can access. The public simulator explains the pipeline with a visual walkthrough.
 
-> **Project status:** This is a learning project and starter, not a production-ready multi-tenant service. See [limitations](#limitations-and-security) before deploying or uploading sensitive content.
-
 ## Features
 
 - Upload supported text documents, spreadsheets, and images; process text and image OCR into searchable passages.
