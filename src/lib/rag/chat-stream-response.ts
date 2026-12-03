@@ -29,7 +29,11 @@ export function chatStreamResponse(
         controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       if (!sentSources) {
         sentSources = true;
-        emit({ type: 'sources', sources, ...(ranking ? { ranking } : {}) });
+        emit({
+          type: 'sources',
+          sources,
+          ...(ranking ? { ranking } : {}),
+        });
         return;
       }
       try {

@@ -6,12 +6,25 @@ import { errorResponse } from '@/lib/errors';
 import { verifyCitations } from '@/lib/rag/citation-verification';
 import { revalidateEvidence } from '@/lib/rag/evidence';
 import { rerankSources } from '@/lib/rag/rerank';
-import { fuseSources } from '@/lib/rag/rank';
+import { deduplicateSources, fuseSources } from '@/lib/rag/rank';
 import { chatStreamResponse } from '@/lib/rag/chat-stream-response';
 import type { Source } from '@/types';
 import { conversationalReply } from '@/lib/rag/intent';
+import { recordQuestionEvent } from '@/lib/analytics/question-events';
+import { detectConflicts, relevantConflictPairs } from '@/lib/rag/conflicts';
+import { instrument, instrumentAnswer } from '@/lib/observability/telemetry';
+import { formatEvidence, missingDefinitionSubject } from '@/lib/rag/grounding';
 
 export async function POST(request: Request) {
+  return instrument(
+    'chat_retrieval',
+    () => handleRequest(request),
+    (response) =>
+      response.status >= 500 ? 'error' : response.status >= 400 ? 'rejected' : 'success',
+  );
+}
+
+async function handleRequest(request: Request) {
   try {
     const db = await serverClient();
     const {
@@ -27,7 +40,8 @@ export async function POST(request: Request) {
     const { question, previousQuestions, previousAnswer } = parsed.data;
     const workspaceId = await requireWorkspace(db, user.id, parsed.data.workspaceId);
     const reply = conversationalReply(question);
-    if (reply)
+    if (reply) {
+      await recordQuestionEvent(db, workspaceId, question, 'conversational');
       return chatStreamResponse(
         [],
         async function* () {
@@ -35,6 +49,7 @@ export async function POST(request: Request) {
         },
         request.signal,
       );
+    }
 
     const resolved = await resolveQuestion(question, previousQuestions, previousAnswer);
     async function search(query: string): Promise<Source[][]> {
@@ -63,7 +78,7 @@ export async function POST(request: Request) {
       search(resolved),
       ...(resolved !== question ? [search(question)] : []),
     ]);
-    let sources = fuseSources(searches.flat(), 10);
+    let sources = deduplicateSources(fuseSources(searches.flat(), 40)).slice(0, 10);
     // If a short pronoun-based follow-up has no matches, the preceding question
     // can recover the same sources. It is only a search hint, never evidence.
     if (
@@ -71,9 +86,12 @@ export async function POST(request: Request) {
       /\b(he|him|his|she|her|they|them|their|it|its)\b/i.test(question) &&
       previousQuestions.length
     ) {
-      sources = fuseSources(await search(previousQuestions[previousQuestions.length - 1]), 10);
+      sources = deduplicateSources(
+        fuseSources(await search(previousQuestions[previousQuestions.length - 1]), 20),
+      ).slice(0, 10);
     }
-    if (!sources.length)
+    if (!sources.length) {
+      await recordQuestionEvent(db, workspaceId, question, 'no_evidence');
       return chatStreamResponse(
         [],
         async function* () {
@@ -81,21 +99,46 @@ export async function POST(request: Request) {
         },
         request.signal,
       );
+    }
     // Re-read evidence under RLS before either model sees it. A later revocation still cannot
     // retract text already sent to a model, so this does not eliminate every timing window.
     await revalidateEvidence(db, sources, workspaceId);
     const reranked = await rerankSources(resolved, sources, request.signal);
     sources = reranked.sources;
     await revalidateEvidence(db, sources, workspaceId);
-    const context = sources
-      .map(
-        (source: Source, index: number) =>
-          `[${index + 1}] ${source.name} · version ${source.version} · indexed ${source.updated_at}\n${source.content}`,
-      )
-      .join('\n\n');
+    const missingSubject = missingDefinitionSubject(question, sources);
+    if (missingSubject) {
+      await recordQuestionEvent(db, workspaceId, question, 'no_evidence');
+      return chatStreamResponse(
+        [],
+        async function* () {
+          yield `I couldn’t find information about ${missingSubject} in the documents you can access. Please ask me about the information in your documents.`;
+        },
+        request.signal,
+      );
+    }
+    const conflicts = await instrument(
+      'conflict_check',
+      () => detectConflicts(sources, request.signal),
+      (result) => (result.status === 'unavailable' ? 'error' : 'success'),
+    );
+    // The model sees evidence only after another permission check.
+    await revalidateEvidence(db, sources, workspaceId);
+    await recordQuestionEvent(db, workspaceId, question, 'retrieved');
+    const context = formatEvidence(sources);
     return chatStreamResponse(
       sources,
-      (signal) => streamAnswer(resolved, context, signal),
+      (signal) =>
+        instrumentAnswer(
+          (activeSignal) =>
+            streamAnswer(
+              resolved,
+              context,
+              activeSignal,
+              relevantConflictPairs(resolved, conflicts.pairs),
+            ),
+          signal,
+        ),
       request.signal,
       reranked.status,
       async (answer, signal) => {

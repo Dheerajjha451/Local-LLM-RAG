@@ -54,6 +54,10 @@ test('worker stages bounded batches under its lease before atomic publication', 
     stages.reduce((count, stage) => count + (stage.args.rows as unknown[]).length, 0),
   );
   assert.equal(published?.args.token, job.lease_token);
+  const taxonomy = calls.find((call) => call.method === 'set_ingestion_topics');
+  assert.deepEqual(taxonomy?.args.topics, ['other']);
+  assert.equal(taxonomy?.args.token, job.lease_token);
+  assert.ok(calls.indexOf(taxonomy!) < calls.indexOf(published!));
 });
 test('a lost lease never stages or publishes and an invalid hash is a permanent failure', async () => {
   const lost = fakeDatabase(false);

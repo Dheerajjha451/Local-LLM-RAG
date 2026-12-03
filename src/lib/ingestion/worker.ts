@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { extractText } from '../rag/extract';
 import { sanitizeText } from '../rag/text';
 import { chunkText } from '../rag/chunk';
+import { classifyDocument } from '../rag/topic';
+import { describeIngestionFailure, type IngestionStage } from './diagnostics';
 
 export const jobSchema = z
   .object({
@@ -92,14 +94,17 @@ export async function processJob(
     await beat();
   }
   let publicationAttempted = false;
+  let stage: IngestionStage = 'lease';
   try {
     await ensureLease();
+    stage = 'download';
     const { data: blob, error } = await bucket.download(job.object_path);
     if (error || !blob) throw new Error('Could not read staged upload.');
     const bytes = Buffer.from(await blob.arrayBuffer());
     if (createHash('sha256').update(bytes).digest('hex') !== job.content_hash)
       throw new PermanentIngestionError('File hash does not match the queued upload.');
     const file = new File([Uint8Array.from(bytes)], job.filename, { type: job.content_type });
+    stage = 'extract';
     let extracted: string;
     try {
       extracted = await (dependencies?.extract || extractText)(file as unknown as globalThis.File);
@@ -108,6 +113,7 @@ export async function processJob(
         throw new PermanentIngestionError('Unsupported or unreadable file.');
       throw error;
     }
+    stage = 'chunk';
     const chunks = chunkText(sanitizeText(extracted));
     if (!chunks.length) throw new PermanentIngestionError('No text could be extracted.');
     // Load after worker configuration: Ollama reads its host at module initialization.
@@ -115,6 +121,7 @@ export async function processJob(
     for (let offset = 0; offset < chunks.length; offset += 16) {
       await ensureLease();
       const batch = chunks.slice(offset, offset + 16);
+      stage = 'embed';
       const vectors = await embedMany(batch);
       await ensureLease();
       const rows = batch.map((content, index) => ({
@@ -122,6 +129,7 @@ export async function processJob(
         content,
         embedding: JSON.stringify(vectors[index]),
       }));
+      stage = 'stage';
       const { error: insertError } = await db.rpc('stage_ingestion_chunks', {
         target_job: job.id,
         token: job.lease_token,
@@ -131,7 +139,15 @@ export async function processJob(
     }
     clearInterval(timer);
     await ensureLease();
+    stage = 'taxonomy';
+    const { error: topicError } = await db.rpc('set_ingestion_topics', {
+      target_job: job.id,
+      token: job.lease_token,
+      topics: classifyDocument(extracted),
+    });
+    if (topicError) throw topicError;
     publicationAttempted = true;
+    stage = 'publish';
     const { error: publishError } = await db.rpc('finish_ingestion_job', {
       target_job: job.id,
       token: job.lease_token,
@@ -139,6 +155,7 @@ export async function processJob(
     });
     if (publishError) throw publishError;
     console.info(`Ingestion job ${job.id} completed.`);
+    return 'ready' as const;
   } catch (error) {
     clearInterval(timer);
     // A failed RPC response can be ambiguous: inspect the committed state before retrying.
@@ -152,9 +169,9 @@ export async function processJob(
         console.warn(
           `Could not confirm ingestion job ${job.id}; lease recovery will retry if needed.`,
         );
-        return;
+        return 'failed' as const;
       }
-      if (state.status === 'ready') return;
+      if (state.status === 'ready') return 'ready' as const;
     }
     if (!lostLease) {
       const { error: failError } = await db.rpc('fail_ingestion_job', {
@@ -167,7 +184,10 @@ export async function processJob(
           `Could not record failure for ingestion job ${job.id}; lease recovery will retry.`,
         );
     }
-    console.warn(`Ingestion job ${job.id} did not complete; check its status in the workspace.`);
+    console.warn(
+      `Ingestion job ${job.id} did not complete. ${describeIngestionFailure(lostLease ? 'lease' : stage, error)}`,
+    );
+    return 'failed' as const;
   } finally {
     clearInterval(timer);
     if (beatInProgress) await beatInProgress;

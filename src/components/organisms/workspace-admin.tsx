@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { WorkspaceInvite } from '@/components/organisms/workspace-invite';
+import { WorkspaceAnalytics } from '@/components/organisms/workspace-analytics';
 
 type Member = {
   user_id: string;
@@ -81,6 +82,7 @@ export function WorkspaceAdmin({ workspaceId }: { workspaceId: string }) {
           )}
         </section>
       </div>
+      <WorkspaceAnalytics workspaceId={workspaceId} />
       <AlertDialog
         open={Boolean(selected)}
         onOpenChange={(open) => {

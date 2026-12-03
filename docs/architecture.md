@@ -10,7 +10,8 @@ flowchart LR
  S --> W[Leased ingestion worker]
  J --> W
  W --> E[Extract and normalize]
- E --> C[Overlapping chunks]
+ E --> X[Approximate taxonomy labels]
+ X --> C[Overlapping chunks]
  C --> M[Ollama all-minilm embeddings]
  M --> T[Stage chunks and vectors]
  T --> P[Atomic version publication]
@@ -24,7 +25,8 @@ flowchart LR
  V --> F[Rank fusion]
  B --> F
  F --> R[Evidence recheck and local reranking]
- R --> L[Ollama Qwen answer stream]
+ R --> D[Bounded disagreement check]
+ D --> L[Ollama Qwen answer stream]
  L --> N[Optional local citation assessment]
 ```
 
@@ -44,7 +46,7 @@ Qwen streams a Markdown answer and numbered source references. A local NLI model
 
 Migration 006 adds workspace-scoped documents and RLS. Migration 007 adds admin-issued, expiring, hashed, email-bound invitation tokens. Recipients authenticate with the verified invited email; acceptance adds workspace membership, while individual document access remains separately granted. Workspace creators are admins. Admins can list and remove members; removal revokes relevant document grants and pending invitations. The application and SQL must both be updated before use.
 
-Zustand stores the current workspace ID and dashboard UI selection. TanStack Query caches workspace and document data, keyed by workspace, and mutations invalidate affected queries. The public simulation uses local sample data, real chunking and browser lexical search; its vectors, database, access checks and answer are illustrations, not live operations.
+Zustand stores the current workspace ID and dashboard UI selection. TanStack Query caches workspace and document data, keyed by workspace, and mutations invalidate affected queries. Admin analytics aggregate question topics and retrieval outcomes without storing question text; document counts obey the viewer’s document RLS. Labels are approximate. Events are retained for up to 90 days when the worker runs. The public simulation uses local sample data, real chunking and browser lexical search; its vectors, database, access checks and answer are illustrations, not live operations.
 
 ## Models
 
@@ -56,3 +58,7 @@ Zustand stores the current workspace ID and dashboard UI selection. TanStack Que
 | Citation assessment         | `Xenova/nli-deberta-v3-xsmall`  | Local Transformers.js / ONNX |
 
 Model downloads and OCR language data may require network access initially. Never expose the worker service-role key to the browser. Real Supabase, storage, SMTP, concurrent behavior, model quality and security must be verified in the deployment environment. See [the capability inventory](rag-status.md).
+
+## Observability
+
+LangChain’s Ollama integration provides embedding and streaming chat calls. LangChain automatic tracing is disabled to avoid exposing source content; an optional redacted LangSmith client sends operation timing and generic status only. Optional OpenTelemetry exports operation timings and traces to a local Collector, Prometheus, Tempo and Grafana. Only fixed operation and outcome attributes are exported; raw prompts, sources, user identifiers and exception text are excluded. The retrieval span ends before generation; a separate answer-generation span covers streaming. The local Compose setup and alerts require hardening, wider instrumentation and an alert delivery channel for production. See the README for commands and retention.

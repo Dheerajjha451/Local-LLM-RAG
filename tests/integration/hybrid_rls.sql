@@ -1,4 +1,4 @@
--- Run only against a disposable Supabase test database after migrations 001, 003, 004, 005, 006, 007 and 008.
+-- Run only against a disposable Supabase test database after migrations 001, 003, 004, 005, 006, 007, 008 and 009.
 -- Requires a privileged connection that can create auth.users and SET ROLE authenticated.
 -- The transaction rolls back all fixture records, even when assertions pass.
 \set ON_ERROR_STOP on
@@ -44,5 +44,23 @@ select set_config('request.jwt.claim.sub', current_setting('rag_test.other'), tr
 do $$ declare v extensions.vector(384) := ('[' || array_to_string(array_fill('0.1'::text, array[384]), ',') || ']')::extensions.vector; begin
   if exists (select 1 from public.search_chunks_lexical('quasar', v, current_setting('rag_test.workspace')::uuid, 10)) then raise exception 'BM25 returned inaccessible data'; end if;
   if exists (select 1 from public.match_chunks(v, current_setting('rag_test.workspace')::uuid, 10, 0.2)) then raise exception 'Vector search returned inaccessible data'; end if;
+end $$;
+-- The outsider cannot record a workspace event or read its analytics.
+do $$ begin
+  begin perform public.record_question_event(current_setting('rag_test.workspace')::uuid, 'billing', 'retrieved'); raise exception 'outsider event accepted';
+  exception when raise_exception then if sqlerrm='outsider event accepted' then raise; end if; end;
+  begin perform * from public.workspace_question_analytics(current_setting('rag_test.workspace')::uuid); raise exception 'outsider analytics access';
+  exception when raise_exception then if sqlerrm='outsider analytics access' then raise; end if; end;
+end $$;
+select set_config('request.jwt.claim.sub', current_setting('rag_test.reader'), true);
+select public.record_question_event(current_setting('rag_test.workspace')::uuid, 'billing', 'retrieved');
+do $$ begin
+  begin perform * from public.workspace_question_analytics(current_setting('rag_test.workspace')::uuid); raise exception 'member analytics access';
+  exception when raise_exception then if sqlerrm='member analytics access' then raise; end if; end;
+end $$;
+select set_config('request.jwt.claim.sub', current_setting('rag_test.owner'), true);
+do $$ begin
+ if (select coalesce(sum(total), 0) from public.workspace_question_analytics(current_setting('rag_test.workspace')::uuid)) <> 1 then raise exception 'question aggregate mismatch'; end if;
+ if (select coalesce(sum(total), 0) from public.workspace_document_taxonomy(current_setting('rag_test.workspace')::uuid)) <> 2 then raise exception 'document taxonomy aggregate mismatch'; end if;
 end $$;
 rollback;

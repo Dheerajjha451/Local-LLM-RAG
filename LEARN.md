@@ -1,6 +1,6 @@
 # Learn how Context Studio works
 
-Follow the [README setup](README.md#getting-started) first. Apply migrations 001, 003, 004, 005, 006, 007 and 008, configure Supabase Auth and invitation redirects, pull the Ollama models, and run both the application and ingestion worker.
+Follow the [README setup](README.md#getting-started) first. Apply migrations 001, 003, 004, 005, 006, 007, 008, 009 and 010, configure Supabase Auth and invitation redirects, pull the Ollama models, and run both the application and ingestion worker.
 
 ## 1. Organize state and authenticate
 
@@ -22,7 +22,7 @@ The upload API validates the selected workspace and file, hashes the original an
 
 `src/lib/ingestion/worker.ts` claims a job with a renewable lease, downloads and verifies its file, and calls `src/lib/rag/extract.ts` to parse its text. PDF extraction, Mammoth, SheetJS and Tesseract.js handle supported formats. Scanned PDFs need separate OCR. Spreadsheet content is converted to text.
 
-`src/lib/rag/chunk.ts` creates passages of up to 420 characters, with approximately 15% overlap from the previous chunk. Ollama `all-minilm` generates 384-dimensional vectors. The worker stages batches of up to 16 and calls a lease-checked transaction to publish a complete version. Expired leases are retried with bounded attempts; terminal file cleanup is performed by the worker. An uncertain enqueue result may leave an orphan object for an operator to reconcile.
+`src/lib/rag/chunk.ts` creates passages of up to 420 characters, with approximately 15% overlap from the previous chunk. LangChain’s Ollama embeddings integration calls `all-minilm` to generate 384-dimensional vectors. The worker stages batches of up to 16 and calls a lease-checked transaction to publish a complete version. Expired leases are retried with bounded attempts; terminal file cleanup is performed by the worker. An uncertain enqueue result may leave an orphan object for an operator to reconcile.
 
 **Try it:** In `/simulation`, select a document and step through chunking. Chunking is real in the browser; vector values, database writes and permissions are illustrative.
 
@@ -34,9 +34,17 @@ The upload API validates the selected workspace and file, hashes the original an
 
 ## 6. Stream answers and assess citations
 
-Ollama Qwen streams a Markdown answer using the retrieved excerpts. Source cards show document IDs, chunk IDs, versions and indexing times. An optional local NLI model assesses bounded cited sentences after generation. Its results can be wrong and are not proof of truth. The model is instructed to report contradictory retrieved claims, but may miss conflicts; indexing time does not establish a fact's effective date. Review cited passages.
+LangChain’s ChatOllama streams a Markdown answer using the retrieved excerpts. Source cards show document IDs, chunk IDs, versions and indexing times. An optional local NLI model assesses bounded cited sentences after generation. Its results can be wrong and are not proof of truth. The model is instructed to report contradictory retrieved claims, but may miss conflicts; indexing time does not establish a fact's effective date. Review cited passages.
 
-## 7. Evaluate and verify
+## 7. Explore taxonomy and local telemetry
+
+The worker classifies new document versions with the bounded keyword rules in `src/lib/rag/topic.ts`. The chat route records only category and retrieval outcome, not question text. Workspace admins can see aggregate question counts and counts of documents they can themselves read. Older versions are labeled Other until reprocessed. These labels and counts are approximate, not an audit trail.
+
+The application also compares a limited set of retrieved sentence pairs with local NLI and gives potential conflicts to the assistant as fallible hints; relevant disagreements should be explained with citations. A negative or unavailable check cannot prove that no conflict exists.
+
+Optional LangSmith traces report only operation timing and generic status; enable them with the server environment variables described in the README. LangChain automatic tracing is disabled to protect source text. Start the optional Docker observability stack as described in [README](README.md#local-observability), enable OTEL in both processes, and open the provisioned Grafana dashboard. Telemetry excludes content and user identifiers. The local stack is a testing baseline, with no configured alert delivery and incomplete coverage of generation.
+
+## 8. Evaluate and verify
 
 `npm run evaluate:retrieval -- path/to/labeled-results.json 5` calculates precision, recall, reciprocal rank, NDCG and hit rate for objects with `id`, `relevant` and `retrieved` chunk IDs. Use held-out, anonymized examples and evaluate authorization and abstention separately.
 

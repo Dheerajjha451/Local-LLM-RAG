@@ -24,3 +24,15 @@ export function fuseSources(lists: Source[][], limit = 5, rankConstant = 60): So
     .slice(0, limit)
     .map(({ source }) => source);
 }
+
+/** Remove duplicate text only within the same document version; keep distinct sources and claims. */
+export function deduplicateSources(sources: Source[]): Source[] {
+  const seen = new Set<string>();
+  return sources.filter((source) => {
+    const text = source.content.replace(/\s+/g, ' ').trim();
+    const key = JSON.stringify([source.document_id, source.version, text]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}

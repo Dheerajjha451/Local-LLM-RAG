@@ -1,0 +1,11 @@
+groups:
+  - name: context-studio-local
+    rules:
+      - alert: ContextOperationFailures
+        expr: sum by (operation) (increase(context_operations_total{outcome="error"}[5m])) >= 3
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Repeated Context Studio operation failures
+          description: Inspect local traces and application logs for this operation.

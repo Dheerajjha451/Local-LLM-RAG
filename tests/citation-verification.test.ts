@@ -53,3 +53,13 @@ test('reports unavailable checks and bounded coverage instead of inventing suppo
   assert.equal(long.status, 'partial');
   assert.equal(long.claims.length, 20);
 });
+
+test('ignores Markdown list numbering and introductory headings', () => {
+  const claims = extractCitationClaims(
+    'Features include:\n\n1. **Tumor Classification**: Analyze tumor scans. [1]\n2. **Support**: A chatbot answers questions.\n- Telemedicine supports video calls.',
+    1,
+  );
+  assert.equal(claims.length, 3);
+  assert.ok(claims.every((claim) => !/^\d+[.]$/.test(claim.claim) && !claim.claim.includes('**')));
+  assert.deepEqual(claims[0].citations, [1]);
+});

@@ -62,7 +62,7 @@ export const stages = [
 export const pipelineDetails = [
   [
     'Upload',
-    'The app checks the file, hashes it for idempotency, stores it temporarily in private storage, and queues a worker job.',
+    'The app hashes the file, stores it temporarily, and queues a job. The worker also assigns approximate topic labels for workspace analytics.',
   ],
   ['Extract', 'A parser extracts text from the source. This sample already contains text.'],
   [
@@ -91,6 +91,6 @@ export const pipelineDetails = [
   ],
   [
     'Answer',
-    'Qwen streams a cited answer. An optional local model then assesses citations; this preview only quotes a matching passage and does not call AI.',
+    'The app compares retrieved passages for possible conflicts, then streams a natural answer with relevant citations. Citation review is approximate. This preview does not call AI.',
   ],
 ];

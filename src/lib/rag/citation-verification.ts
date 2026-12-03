@@ -15,8 +15,23 @@ type Pair = { premise: string; hypothesis: string; claimIndex: number };
 /** Split prose conservatively; extraction and NLI are heuristic, not formal verification. */
 export function extractCitationClaims(answer: string, sourceCount: number): ClaimCheck[] {
   const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
-  const segments = [...segmenter.segment(answer)]
-    .map((part) => part.segment.trim())
+  // Markdown list markers are layout, not factual claims. Split by line first so
+  // Intl.Segmenter does not mistake an ordered-list number for a sentence.
+  const lines = answer
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .trim()
+        .replace(/^(?:[-+*]\s+|\d+[.)]\s+)/, '')
+        .replace(/^#{1,6}\s+/, '')
+        .replace(/\*\*|__/g, '')
+        .trim(),
+    )
+    .filter(
+      (line) => line && !/^\d+[.)]?$/.test(line) && !(line.endsWith(':') && line.length < 160),
+    );
+  const segments = lines
+    .flatMap((line) => [...segmenter.segment(line)].map((part) => part.segment.trim()))
     .filter(Boolean);
   const combined: string[] = [];
   for (let segment of segments) {
@@ -76,7 +91,9 @@ async function classifier() {
   return classifierPromise;
 }
 
-async function scorePairs(pairs: Pair[]): Promise<number[]> {
+export type NliPair = { premise: string; hypothesis: string };
+/** Shared local model; output order is contradiction, entailment, neutral. */
+export async function scoreNliPairs(pairs: NliPair[]): Promise<number[][]> {
   const { tokenizer, model } = await classifier();
   const features = tokenizer(
     pairs.map((pair) => pair.premise),
@@ -89,13 +106,18 @@ async function scorePairs(pairs: Pair[]): Promise<number[]> {
   );
   const logits = Array.from((await model(features)).logits.data, Number);
   if (logits.length !== pairs.length * 3 || logits.some((value) => !Number.isFinite(value)))
-    throw new Error('Invalid citation model output.');
+    throw new Error('Invalid NLI model output.');
   return pairs.map((_, i) => {
     const values = logits.slice(i * 3, i * 3 + 3);
     const peak = Math.max(...values);
     const probabilities = values.map((value) => Math.exp(value - peak));
-    return probabilities[1] / probabilities.reduce((a, b) => a + b, 0);
+    const total = probabilities.reduce((a, b) => a + b, 0);
+    return probabilities.map((value) => value / total);
   });
+}
+
+async function scorePairs(pairs: Pair[]): Promise<number[]> {
+  return (await scoreNliPairs(pairs)).map((scores) => scores[1]);
 }
 
 /** A bounded sentence/source NLI check. The result is a warning aid, not a truth guarantee. */

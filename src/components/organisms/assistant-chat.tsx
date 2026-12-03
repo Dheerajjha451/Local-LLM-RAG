@@ -2,13 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bot, Send, LoaderCircle, RotateCcw } from 'lucide-react';
+import { Bot, Send, LoaderCircle, RotateCcw, Square } from 'lucide-react';
 import { Streamdown } from 'streamdown';
 import type { ChatResponse } from '@/types';
-import type { CitationReport } from '@/lib/rag/citation-verification';
 import { formatDocumentDateTime } from '@/helpers/format-document-date';
 import { readChatStream } from '@/lib/rag/chat-stream';
-import { citationWarning } from '@/lib/rag/citations';
 
 type Turn = {
   id: string;
@@ -16,9 +14,6 @@ type Turn = {
   response?: ChatResponse;
   error?: string;
   complete?: boolean;
-  ranking?: 'applied' | 'disabled' | 'fallback' | 'not-needed';
-  checkingCitations?: boolean;
-  citationReport?: CitationReport;
 };
 
 export function AssistantChat({
@@ -36,7 +31,14 @@ export function AssistantChat({
     setHeaderTarget(document.getElementById('chat-navigation-header'));
   }, []);
   const requestRef = useRef<AbortController | null>(null);
-  useEffect(() => () => requestRef.current?.abort(), []);
+  const activeRequests = useRef(new Set<AbortController>());
+  useEffect(() => {
+    const active = activeRequests.current;
+    return () => {
+      for (const request of active) request.abort();
+      active.clear();
+    };
+  }, []);
   const conversationRef = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
   useEffect(() => {
@@ -57,6 +59,9 @@ export function AssistantChat({
     setTurns((previous) => [...previous, { id, question: text }]);
     setQuestion('');
     setPending(true);
+    const controller = new AbortController();
+    requestRef.current = controller;
+    activeRequests.current.add(controller);
     try {
       const previousQuestions = turns
         .filter((turn) => turn.response && turn.complete)
@@ -66,8 +71,6 @@ export function AssistantChat({
         .reverse()
         .find((turn) => turn.complete && turn.response?.sources.length);
       const previousAnswer = previousSourcedTurn?.response?.answer.slice(0, 1500);
-      const controller = new AbortController();
-      requestRef.current = controller;
       const response = await fetch('/api/chat', {
         signal: controller.signal,
         method: 'POST',
@@ -80,6 +83,11 @@ export function AssistantChat({
       }
       if (!response.body) throw new Error('Streaming is unavailable in this browser.');
       await readChatStream(response.body, (event) => {
+        // The answer is complete before the optional citation assessment finishes.
+        if (event.type === 'citation-checking' && requestRef.current === controller) {
+          requestRef.current = null;
+          setPending(false);
+        }
         setTurns((previous) =>
           previous.map((turn) => {
             if (turn.id !== id) return turn;
@@ -87,15 +95,12 @@ export function AssistantChat({
             if (event.type === 'sources')
               return {
                 ...turn,
-                ranking: event.ranking,
                 response: { ...current, sources: event.sources },
               };
             if (event.type === 'delta')
               return { ...turn, response: { ...current, answer: current.answer + event.text } };
-            if (event.type === 'citation-checking') return { ...turn, checkingCitations: true };
-            if (event.type === 'citation-check')
-              return { ...turn, checkingCitations: false, citationReport: event.report };
-            if (event.type === 'done') return { ...turn, complete: true };
+            if (event.type === 'done' || event.type === 'citation-checking')
+              return { ...turn, complete: true };
             return turn;
           }),
         );
@@ -106,14 +111,21 @@ export function AssistantChat({
           turn.id === id
             ? {
                 ...turn,
-                error: error instanceof Error ? error.message : 'Could not get an answer.',
+                error: controller.signal.aborted
+                  ? 'Response stopped.'
+                  : error instanceof Error
+                    ? error.message
+                    : 'Could not get an answer.',
               }
             : turn,
         ),
       );
     } finally {
-      requestRef.current = null;
-      setPending(false);
+      activeRequests.current.delete(controller);
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setPending(false);
+      }
     }
   }
   return (
@@ -130,7 +142,11 @@ export function AssistantChat({
               title="Clear conversation"
               aria-label="Clear conversation"
               disabled={pending || !turns.length}
-              onClick={() => setTurns([])}
+              onClick={() => {
+                for (const request of activeRequests.current) request.abort();
+                activeRequests.current.clear();
+                setTurns([]);
+              }}
             >
               <RotateCcw size={18} />
             </button>
@@ -185,62 +201,6 @@ export function AssistantChat({
                         {turn.error}
                       </p>
                     )}
-                    {!turn.complete &&
-                      !turn.checkingCitations &&
-                      turn.response.answer &&
-                      turn.response.sources.length > 0 && (
-                        <p role="status">
-                          Draft answer · citation assessment runs after generation.
-                        </p>
-                      )}
-                    {turn.checkingCitations && <p role="status">Checking cited passages…</p>}
-                    {turn.citationReport && (
-                      <details className="citation-check-report">
-                        <summary>
-                          Citation assessment ·{' '}
-                          {turn.citationReport.status === 'unavailable'
-                            ? 'unavailable'
-                            : turn.citationReport.status === 'disabled'
-                              ? 'disabled'
-                              : `${turn.citationReport.claims.length} sentences listed`}
-                        </summary>
-                        <p>
-                          This automated sentence-level assessment can be wrong and does not prove
-                          an answer is correct. Review the original sources.
-                        </p>
-                        {turn.citationReport.claims.map((claim, index) => (
-                          <p key={index}>
-                            <b>
-                              {claim.status === 'appears-supported'
-                                ? 'Appears supported'
-                                : claim.status === 'uncited'
-                                  ? 'No citation'
-                                  : claim.status === 'invalid-citation'
-                                    ? 'Invalid citation'
-                                    : claim.status === 'not-checked'
-                                      ? 'Not checked'
-                                      : 'Needs review'}
-                              :
-                            </b>{' '}
-                            {claim.claim}
-                          </p>
-                        ))}
-                        {turn.citationReport.truncated && (
-                          <p>Some sentences exceeded the checking limit and were not assessed.</p>
-                        )}
-                      </details>
-                    )}
-                    {turn.ranking === 'fallback' && (
-                      <p className="citation-warning" role="status">
-                        Local reranking was unavailable. Results use hybrid rank fusion.
-                      </p>
-                    )}
-                    {turn.complete &&
-                      citationWarning(turn.response.answer, turn.response.sources.length) && (
-                        <p className="citation-warning" role="status">
-                          {citationWarning(turn.response.answer, turn.response.sources.length)}
-                        </p>
-                      )}
                     {turn.response.sources.length > 0 && (
                       <details className="assistant-sources">
                         <summary>
@@ -295,13 +255,24 @@ export function AssistantChat({
         />
         <div>
           <small>Enter to send · Shift+Enter for a new line</small>
-          <button
-            type="submit"
-            aria-label="Send question"
-            disabled={!signedIn || pending || !question.trim()}
-          >
-            {pending ? <LoaderCircle size={18} className="spin" /> : <Send size={18} />}
-          </button>
+          {pending ? (
+            <button
+              type="button"
+              aria-label="Stop generating"
+              title="Stop generating"
+              onClick={() => requestRef.current?.abort()}
+            >
+              <Square size={17} fill="currentColor" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              aria-label="Send question"
+              disabled={!signedIn || !question.trim()}
+            >
+              <Send size={18} />
+            </button>
+          )}
         </div>
       </form>
     </section>
