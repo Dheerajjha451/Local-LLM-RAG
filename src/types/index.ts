@@ -8,6 +8,7 @@ export type Document = {
   updated_at: string;
   current_version: number;
   owner_id: string;
+  ingestion?: { status: 'queued' | 'processing' | 'ready' | 'failed'; error: string | null } | null;
 };
 export type Source = {
   id: string;

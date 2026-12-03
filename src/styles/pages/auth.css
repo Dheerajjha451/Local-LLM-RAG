@@ -119,3 +119,15 @@
     display: none;
   }
 }
+
+.setting-card form {
+  display: grid;
+  gap: 10px;
+}
+.setting-card form input {
+  width: 100%;
+  border: 1px solid #d3e1da;
+  border-radius: 8px;
+  padding: 10px;
+  font: inherit;
+}

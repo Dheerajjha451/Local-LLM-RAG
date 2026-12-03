@@ -1,4 +1,5 @@
 import type { Source } from '@/types';
+import type { CitationReport } from './citation-verification';
 
 export type ChatStreamEvent =
   | {
@@ -7,6 +8,8 @@ export type ChatStreamEvent =
       ranking?: 'applied' | 'disabled' | 'fallback' | 'not-needed';
     }
   | { type: 'delta'; text: string }
+  | { type: 'citation-checking' }
+  | { type: 'citation-check'; report: CitationReport }
   | { type: 'error'; message: string }
   | { type: 'done' };
 
@@ -25,7 +28,12 @@ export async function readChatStream(
     if (done) throw new Error('Received data after the response completed.');
     if (event.type === 'error') throw new Error(event.message || 'The response was interrupted.');
     if (event.type === 'done') done = true;
-    else if (event.type !== 'sources' && event.type !== 'delta')
+    else if (
+      event.type !== 'sources' &&
+      event.type !== 'delta' &&
+      event.type !== 'citation-checking' &&
+      event.type !== 'citation-check'
+    )
       throw new Error('Invalid response from the server.');
     onEvent(event);
   }

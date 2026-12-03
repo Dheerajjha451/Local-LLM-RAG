@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Bot, Send, LoaderCircle, RotateCcw } from 'lucide-react';
 import { Streamdown } from 'streamdown';
 import type { ChatResponse } from '@/types';
+import type { CitationReport } from '@/lib/rag/citation-verification';
 import { formatDocumentDateTime } from '@/helpers/format-document-date';
 import { readChatStream } from '@/lib/rag/chat-stream';
 import { citationWarning } from '@/lib/rag/citations';
@@ -16,9 +17,17 @@ type Turn = {
   error?: string;
   complete?: boolean;
   ranking?: 'applied' | 'disabled' | 'fallback' | 'not-needed';
+  checkingCitations?: boolean;
+  citationReport?: CitationReport;
 };
 
-export function AssistantChat({ signedIn }: { signedIn: boolean }) {
+export function AssistantChat({
+  signedIn,
+  workspaceId,
+}: {
+  signedIn: boolean;
+  workspaceId: string;
+}) {
   const [question, setQuestion] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [pending, setPending] = useState(false);
@@ -63,7 +72,7 @@ export function AssistantChat({ signedIn }: { signedIn: boolean }) {
         signal: controller.signal,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: text, previousQuestions, previousAnswer }),
+        body: JSON.stringify({ question: text, previousQuestions, previousAnswer, workspaceId }),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
@@ -83,6 +92,9 @@ export function AssistantChat({ signedIn }: { signedIn: boolean }) {
               };
             if (event.type === 'delta')
               return { ...turn, response: { ...current, answer: current.answer + event.text } };
+            if (event.type === 'citation-checking') return { ...turn, checkingCitations: true };
+            if (event.type === 'citation-check')
+              return { ...turn, checkingCitations: false, citationReport: event.report };
             if (event.type === 'done') return { ...turn, complete: true };
             return turn;
           }),
@@ -172,6 +184,51 @@ export function AssistantChat({ signedIn }: { signedIn: boolean }) {
                       <p className="error" role="alert">
                         {turn.error}
                       </p>
+                    )}
+                    {!turn.complete &&
+                      !turn.checkingCitations &&
+                      turn.response.answer &&
+                      turn.response.sources.length > 0 && (
+                        <p role="status">
+                          Draft answer · citation assessment runs after generation.
+                        </p>
+                      )}
+                    {turn.checkingCitations && <p role="status">Checking cited passages…</p>}
+                    {turn.citationReport && (
+                      <details className="citation-check-report">
+                        <summary>
+                          Citation assessment ·{' '}
+                          {turn.citationReport.status === 'unavailable'
+                            ? 'unavailable'
+                            : turn.citationReport.status === 'disabled'
+                              ? 'disabled'
+                              : `${turn.citationReport.claims.length} sentences listed`}
+                        </summary>
+                        <p>
+                          This automated sentence-level assessment can be wrong and does not prove
+                          an answer is correct. Review the original sources.
+                        </p>
+                        {turn.citationReport.claims.map((claim, index) => (
+                          <p key={index}>
+                            <b>
+                              {claim.status === 'appears-supported'
+                                ? 'Appears supported'
+                                : claim.status === 'uncited'
+                                  ? 'No citation'
+                                  : claim.status === 'invalid-citation'
+                                    ? 'Invalid citation'
+                                    : claim.status === 'not-checked'
+                                      ? 'Not checked'
+                                      : 'Needs review'}
+                              :
+                            </b>{' '}
+                            {claim.claim}
+                          </p>
+                        ))}
+                        {turn.citationReport.truncated && (
+                          <p>Some sentences exceeded the checking limit and were not assessed.</p>
+                        )}
+                      </details>
                     )}
                     {turn.ranking === 'fallback' && (
                       <p className="citation-warning" role="status">

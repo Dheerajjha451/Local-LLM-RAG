@@ -69,7 +69,7 @@ export function ArchitectureGuide() {
             <dt>Access control</dt>
             <dd>Supabase Auth + RLS</dd>
             <dt>Idempotency</dt>
-            <dd>SHA-256 per owner and file</dd>
+            <dd>SHA-256 per workspace, owner and file</dd>
           </dl>
           <div className="guide-note">
             <CheckCircle2 size={17} />
@@ -82,24 +82,24 @@ export function ArchitectureGuide() {
         <article>
           <h2>Ingestion state</h2>
           <p>
-            Documents move through <code>processing</code>, <code>ready</code>, or{' '}
-            <code>failed</code>. A duplicate file hash returns the existing document. Re-uploading a
-            failed document clears it and retries ingestion.
+            Uploads create a queued job for the ingestion worker. Jobs can be queued, processing,
+            ready, or failed; the prior document version remains searchable until a new version is
+            published.
           </p>
         </article>
         <article>
           <h2>Citations</h2>
           <p>
             The answer panel lists retrieved excerpts, document and chunk IDs, versions, and
-            indexing times. Citation-number checks cannot verify whether a passage supports a claim;
-            review the evidence.
+            indexing times. An optional local model assesses cited sentences, but its judgments can
+            be wrong; review the evidence.
           </p>
         </article>
         <article>
           <h2>Limits</h2>
           <p>
-            Uploads are capped at 10 MB; chunks are processed in batches of 16. Large workloads
-            should use a background queue. Scanned PDFs need OCR before upload.
+            Uploads are capped at 10 MB; a separate worker processes chunks in batches of 16.
+            Scanned PDFs need OCR before upload.
           </p>
         </article>
       </div>

@@ -32,6 +32,13 @@ export function DocumentRows({
               {formatDocumentDateTime(document.updated_at)}
               {document.owner_id !== userId ? ' · Shared with you' : ''}
             </small>
+            {document.ingestion?.status === 'queued' && (
+              <small>Waiting for ingestion worker…</small>
+            )}
+            {document.ingestion?.status === 'processing' && <small>Processing new content…</small>}
+            {document.ingestion?.status === 'failed' && (
+              <small className="error">{document.ingestion.error || 'Ingestion failed.'}</small>
+            )}
             {document.error && <small className="error">{document.error}</small>}
           </div>
           <Badge

@@ -119,3 +119,30 @@ test('communicates fallback ranking to the client', async () => {
   await readChatStream(response.body!, (event) => events.push(event));
   assert.deepEqual(events[0], { type: 'sources', sources: [source], ranking: 'fallback' });
 });
+
+test('streams the draft before returning the citation assessment', async () => {
+  const report = {
+    status: 'complete' as const,
+    claims: [{ claim: 'A claim [1].', citations: [1], status: 'needs-review' as const }],
+    truncated: false,
+  };
+  const response = chatStreamResponse(
+    [source],
+    async function* () {
+      yield 'A claim [1].';
+    },
+    undefined,
+    'applied',
+    async (answer) => {
+      assert.equal(answer, 'A claim [1].');
+      return report;
+    },
+  );
+  const events: ChatStreamEvent[] = [];
+  await readChatStream(response.body!, (event) => events.push(event));
+  assert.deepEqual(
+    events.map((event) => event.type),
+    ['sources', 'delta', 'citation-checking', 'citation-check', 'done'],
+  );
+  assert.deepEqual(events[3], { type: 'citation-check', report });
+});

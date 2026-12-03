@@ -17,7 +17,7 @@ export const stages = [
     icon: LockKeyhole,
     name: '3. Protect',
     detail:
-      'Supabase Auth identifies the caller. Postgres RLS permits an owner or an explicit document grant before a chunk can be read.',
+      'Supabase checks workspace membership and Postgres RLS permits the owner or an explicit document grant before a chunk can be read.',
   },
   {
     icon: Search,
@@ -29,6 +29,6 @@ export const stages = [
     icon: Sparkles,
     name: '5. Answer',
     detail:
-      'Qwen 2.5 1.5B receives only the retrieved passages and question. The UI displays retrieved excerpts, document and chunk IDs, version, and indexing time.',
+      'Qwen streams an answer from retrieved passages. An optional local model assesses cited sentences; users can inspect source IDs, versions, and timestamps.',
   },
 ];

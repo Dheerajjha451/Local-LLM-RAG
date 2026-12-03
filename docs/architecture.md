@@ -1,57 +1,58 @@
-# Context Studio architecture
+# Architecture
 
-Context Studio has two server-side paths: indexing uploaded documents and answering questions. The public simulation is a separate browser-only illustration and does not access the user's documents, database, or models.
+The application authenticates each request with Supabase Auth and checks the selected workspace using the caller's session. Workspace membership is necessary but not sufficient for document access: Postgres RLS also requires ownership or an explicit document grant. Retrieval functions run as the caller and only search current, ready versions in the selected workspace.
 
 ```mermaid
 flowchart LR
-  U[Authenticated user] --> I[Upload or update document]
-  I --> E[Extract and normalize text]
-  E --> C[Chunk: up to 420 characters, ~15% overlap]
-  C --> M[Ollama: all-minilm embeddings]
-  M --> DB[(Supabase Postgres: chunks, versions, pgvector)]
-  U --> Q[Question + bounded history]
-  Q --> H[Optional standalone-question rewrite]
-  H --> V[pgvector cosine retrieval]
-  H --> B[BM25 keyword retrieval]
-  DB --> V
-  DB --> B
-  V --> F[Reciprocal-rank fusion]
-  B --> F
-  F --> A[Revalidate access and version]
-  A --> R[Local cross-encoder or RRF fallback]
-  R --> A2[Revalidate selected evidence]
-  A2 --> L[Ollama: Qwen answer stream]
-  L --> S[Answer and retrieved passage cards]
+ U[Authenticated member] --> UP[Upload and SHA-256]
+ UP --> S[Private temporary storage]
+ UP --> J[Queued job]
+ S --> W[Leased ingestion worker]
+ J --> W
+ W --> E[Extract and normalize]
+ E --> C[Overlapping chunks]
+ C --> M[Ollama all-minilm embeddings]
+ M --> T[Stage chunks and vectors]
+ T --> P[Atomic version publication]
+ P --> DB[(Supabase Postgres and pgvector)]
+ U --> Q[Question and bounded history]
+ Q --> H[Optional question rewrite]
+ H --> V[Vector retrieval under RLS]
+ H --> B[BM25 retrieval under RLS]
+ DB --> V
+ DB --> B
+ V --> F[Rank fusion]
+ B --> F
+ F --> R[Evidence recheck and local reranking]
+ R --> L[Ollama Qwen answer stream]
+ L --> N[Optional local citation assessment]
 ```
 
-## Ingestion and version publication
+## Ingestion
 
-1. `src/app/api/documents/route.ts` authenticates the user, checks the upload size, and hashes the original bytes. A unique owner/hash pair makes initial uploads idempotent for that owner. Extracted null characters are removed before chunking.
-2. `src/lib/rag/extract.ts` delegates extraction to file-specific packages. Images use English OCR; scanned PDFs must be OCRed separately, and tables are converted to text rather than stored as structured tables.
-3. `src/lib/rag/chunk.ts` creates at most 420-character passages with approximately 15% overlap of the previous passage. These are character lengths, not token counts, and overlap does not guarantee that all context is retained.
-4. `src/lib/rag/models.ts` sends batches to Ollama `all-minilm`; vectors must contain 384 finite values. Chunks and embeddings are saved in batches of 16 to `document_chunks`. The original file is not retained.
-5. For an explicit update, `begin_document_version` allocates a pending version under a document lock. `complete_document_version` checks the chunk count and publishes the version in one transaction. The old version remains searchable until publication; grants remain associated with the document. A failed update normally retains the prior version. A crash can leave a pending version needing administrative recovery.
+`src/app/api/documents/route.ts` validates a file, computes its SHA-256, uploads it to private staging storage, and calls the transactional enqueue function in migration 008. The workspace/owner/hash combination provides duplicate protection. Explicit updates create a new version; failed initial jobs may be retried without deleting their history.
 
-## Retrieval and generation
+Run `npm run worker:ingest` as a persistent trusted process. `src/lib/ingestion/worker.ts` claims jobs using leases and database locks, verifies the file hash, extracts text, chunks it with about 15% overlap, and embeds batches of up to 16. Staging and publication check the current lease and workspace membership. Publication verifies chunk completeness and atomically switches the current version. The previous version remains searchable until that transaction succeeds. Expired leases can be reclaimed, attempts are bounded, and terminal job storage is cleaned up by the worker. An interrupted request with an uncertain enqueue outcome can leave an orphaned staging object; automatic orphan reconciliation is not implemented.
 
-- A validated question and a bounded amount of prior conversation enter `src/app/api/chat/route.ts`. Follow-up rewriting may use the prior answer as an untrusted subject hint; it is not treated as evidence.
-- The route embeds the question with the same embedding model and queries `match_chunks` for cosine candidates. `search_chunks_lexical` computes BM25 scores for English full-text candidates. Both SQL functions are `security invoker`, use the caller's JWT/RLS, and restrict results to ready current document versions.
-- BM25 uses PostgreSQL English lexemes, with a GIN index for candidate matching. Its corpus statistics are computed from current chunks visible to the caller at query time. This avoids global corpus statistics leaking cross-user information, but scans the visible corpus and needs benchmarking for large deployments. English stemming, stop words, and the query term limit may not work well for all languages or identifiers.
-- Reciprocal-rank fusion combines ordered result lists without treating BM25 and cosine values as comparable. The application re-reads document and chunk metadata through RLS and checks IDs, content, and current versions before invoking the local cross-encoder. The default quantized MiniLM cross-encoder reranks up to 10 candidates; it falls back to the fused order if loading fails or times out. The user sees a fallback notice. A second RLS/metadata check occurs before answer generation. These checks reduce the revocation window but cannot eliminate a change that occurs after the last check or retract data already sent to a model.
-- Qwen receives the selected excerpts and question. The route streams text while source cards show document and chunk IDs, version, and indexing time. The model is prompted to surface conflicts and cite relevant evidence. A client-side check detects missing or out-of-range numbered citations, but does not establish that a source supports a claim. Indexing time is not necessarily a fact's effective date.
+## Retrieval and answer
 
-## Models and execution
+`src/app/api/chat/route.ts` validates the request and workspace, embeds the question, and runs pgvector cosine and English BM25 searches under the user's RLS. Reciprocal-rank fusion combines the rankings. Authorized evidence is revalidated before local cross-encoder reranking and again before answer generation; if the cross-encoder is unavailable the fused order is used. BM25 computes corpus statistics over visible current chunks, which needs large-corpus benchmarking. Question rewriting uses bounded prior conversation only as an untrusted hint.
 
-| Role                        | Default                                    | Runtime                                        |
-| --------------------------- | ------------------------------------------ | ---------------------------------------------- |
-| Embeddings                  | `all-minilm`, 384 dimensions               | Ollama                                         |
-| Reranking                   | `Xenova/ms-marco-MiniLM-L-6-v2`, quantized | Transformers.js/ONNX on the application server |
-| Answer and question rewrite | `qwen2.5:1.5b`                             | Ollama                                         |
+Qwen streams a Markdown answer and numbered source references. A local NLI model can assess whether cited passages appear to support sentences after generation. This is an imperfect heuristic, limited in number of sentences and evidence pairs, and may be unavailable or produce incorrect judgments. It does not establish factual truth or guarantee conflict detection. Time indexed is not the effective date of a fact. Access rechecks reduce but do not eliminate revocation races, and already-disclosed content cannot be recalled.
 
-The reranker downloads weights from Hugging Face on first use; inference runs locally. Set `RERANK_ENABLED=false` to use RRF alone. A model download or server capacity issue can delay a request; the configured Ollama host must be reachable and secured. The reranker is English-oriented and must be evaluated on the intended workload.
+## Workspaces and invitations
 
-## Security boundaries and limitations
+Migration 006 adds workspace-scoped documents and RLS. Migration 007 adds admin-issued, expiring, hashed, email-bound invitation tokens. Recipients authenticate with the verified invited email; acceptance adds workspace membership, while individual document access remains separately granted. Workspace creators are admins. Admins can list and remove members; removal revokes relevant document grants and pending invitations. The application and SQL must both be updated before use.
 
-The implemented access model is **user and document grant scoped**, not complete multi-tenant workspace isolation. Authentication and RLS are enforced independently of model instructions; service-role credentials are not sent to the browser. Document text is untrusted input. The system does not execute model-suggested tools.
+Zustand stores the current workspace ID and dashboard UI selection. TanStack Query caches workspace and document data, keyed by workspace, and mutations invalidate affected queries. The public simulation uses local sample data, real chunking and browser lexical search; its vectors, database, access checks and answer are illustrations, not live operations.
 
-Migrations 001, 003, 004, and 005 are required. Migration 002 is unfinished workspace groundwork. For production, add and verify tenant isolation, durable ingestion and retries, rate limiting, file and OCR resource controls, monitoring, claim-level citation verification, conflict evaluation, and end-to-end tests with real pgvector and multiple authenticated users. See [the capability inventory](rag-status.md) and [learning guide](../LEARN.md).
+## Models
+
+| Role                        | Default                         | Runtime                      |
+| --------------------------- | ------------------------------- | ---------------------------- |
+| Embedding                   | `all-minilm`, 384 dimensions    | Ollama                       |
+| Answer and question rewrite | `qwen2.5:1.5b`                  | Ollama                       |
+| Reranking                   | `Xenova/ms-marco-MiniLM-L-6-v2` | Local Transformers.js / ONNX |
+| Citation assessment         | `Xenova/nli-deberta-v3-xsmall`  | Local Transformers.js / ONNX |
+
+Model downloads and OCR language data may require network access initially. Never expose the worker service-role key to the browser. Real Supabase, storage, SMTP, concurrent behavior, model quality and security must be verified in the deployment environment. See [the capability inventory](rag-status.md).

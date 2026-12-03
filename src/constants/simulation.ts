@@ -60,7 +60,10 @@ export const stages = [
 ];
 
 export const pipelineDetails = [
-  ['Upload', 'The application checks the file and computes a hash for idempotency.'],
+  [
+    'Upload',
+    'The app checks the file, hashes it for idempotency, stores it temporarily in private storage, and queues a worker job.',
+  ],
   ['Extract', 'A parser extracts text from the source. This sample already contains text.'],
   [
     'Chunk',
@@ -72,11 +75,11 @@ export const pipelineDetails = [
   ],
   [
     'Store',
-    'Each passage is associated with its document ID and an embedding in a Postgres vector(384) column. A pgvector HNSW index supports cosine search.',
+    'A leased worker stages chunks and vectors, then atomically publishes a document version. pgvector stores vector(384) values and an HNSW index supports cosine search.',
   ],
   [
     'Access control',
-    'Supabase Auth and row-level security restrict retrieval to the owner or a user with an explicit document grant.',
+    'Supabase checks workspace membership and document ownership or an explicit grant before retrieval. Membership alone does not grant every document.',
   ],
   [
     'Retrieve',
@@ -88,6 +91,6 @@ export const pipelineDetails = [
   ],
   [
     'Answer',
-    'Qwen receives the question and retrieved passages. Here the preview quotes a matching passage; it is not an AI-generated response.',
+    'Qwen streams a cited answer. An optional local model then assesses citations; this preview only quotes a matching passage and does not call AI.',
   ],
 ];

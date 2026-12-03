@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const chatRequestSchema = z.object({
+  workspaceId: z.string().uuid(),
   question: z.string().trim().min(1).max(2000),
   previousQuestions: z.array(z.string().trim().min(1).max(2000)).max(4).default([]),
   previousAnswer: z.string().max(1500).optional(),

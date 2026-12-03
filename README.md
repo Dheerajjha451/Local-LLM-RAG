@@ -1,127 +1,69 @@
 # Context Studio
 
-Context Studio is a document question-answering workspace built with Next.js, Supabase, pgvector, and local Ollama models. It extracts text, indexes passages as vectors, and answers questions using passages the signed-in user can access. The public simulator explains the pipeline with a visual walkthrough.
+Context Studio is a document question-answering workspace built with Next.js, Supabase, pgvector and local models. It combines semantic and BM25 search, applies workspace and document permissions, and streams answers with source passages. The public `/simulation` illustrates the pipeline without accessing a database or model.
 
 ## Features
 
-- Upload supported text documents, spreadsheets, and images; process text and image OCR into searchable passages.
-- Generate 384-dimensional embeddings locally with Ollama and combine pgvector cosine search with BM25 keyword ranking.
-- Ask questions in a chat interface with streamed answers and inspect retrieved excerpts, document IDs, and chunk IDs.
-- Authenticate with Supabase and use row-level security for private documents and explicit per-user document grants.
-- Avoid repeat ingestion using a per-owner SHA-256 content hash.
-- Explore a public, browser-only [simulation](#simulation) of the ingestion and retrieval flow.
-
-## Architecture
-
-```text
-Upload → extract text → overlapping chunks → Ollama all-minilm → Postgres + pgvector
-                                                                      ↓
-Question → semantic + BM25 retrieval → RLS checks → rank fusion → local reranker → Ollama Qwen
-```
-
-Ollama creates embeddings; pgvector stores and compares them. The retrieval function runs with the caller's permissions. The assistant receives retrieved excerpts as context and attempts to cite them. See [the architecture notes](docs/architecture.md) and [LEARN.md](LEARN.md) for implementation details.
-
-| Component               | Default                  | Purpose                                             |
-| ----------------------- | ------------------------ | --------------------------------------------------- |
-| Application             | Next.js, React           | Interface, routes, and server APIs                  |
-| Data and authentication | Supabase Postgres + Auth | Document records, sign-in, and row-level security   |
-| Vector search           | pgvector HNSW            | Cosine-distance search over 384-dimensional vectors |
-| Embeddings              | Ollama `all-minilm`      | Convert text into vectors                           |
-| Generation              | Ollama `qwen2.5:1.5b`    | Generate answers from retrieved excerpts            |
-
-## Prerequisites
-
-- Node.js 20 or later and npm.
-- A Supabase project with email/password authentication enabled and access to its SQL editor.
-- [Ollama](https://ollama.com/download) running on a machine the application can reach, with sufficient memory and storage for the models.
-- Network access for the initial package and model downloads. Image OCR may download English language data on first use.
+- Workspace creators are administrators; admins can invite people by email and manage membership. Workspace membership does not automatically grant access to every document.
+- Upload or update documents through a durable ingestion queue. A worker extracts text, creates overlapping chunks and embeddings, and publishes a version atomically. SHA-256 detects duplicate uploads per workspace and owner.
+- Search authorized current versions using pgvector and BM25, reciprocal-rank fusion and an optional local cross-encoder. Answers stream with document and chunk IDs, versions and indexing timestamps.
+- An optional local NLI model assesses cited sentences after generation. It is a heuristic and can be wrong; inspect the source passages.
+- Zustand holds shared workspace selection; TanStack Query manages server data and mutations.
 
 ## Getting started
 
-1. Install dependencies:
+You need Node.js 20+, npm, a Supabase project, and [Ollama](https://ollama.com/download). Initial dependency, model and OCR data downloads require network access.
 
-   ```bash
-   npm ci
-   ```
+1. Install dependencies with `npm ci`.
+2. Back up an existing database and review the SQL before applying migrations **001, 003, 004, 005, 006, 007 and 008**, in that order, in the Supabase SQL editor. Migration 002 is optional earlier workspace groundwork; 006 also creates the needed tables when 002 has not been applied. Migration 006 assigns existing documents to their owners' earliest workspaces and adds existing grant recipients as members without granting additional document access. Migrations have not been applied to your project automatically.
+3. Enable Supabase email/password authentication. Configure the Site URL and allow your deployed `/auth/callback` and `/invite` redirect URLs, including the invitation query string, in Supabase Auth. For local use allow `http://localhost:3000/auth/callback` and an appropriate `http://localhost:3000/invite**` redirect pattern. Configure SMTP and verify delivery for your environment.
+4. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `APP_URL`, and the server-only `SUPABASE_SERVICE_ROLE_KEY` for the trusted ingestion worker. Never expose the service-role key to the browser or commit environment files. Use an HTTPS `APP_URL` outside localhost.
+5. Start Ollama if it is not already running, then run `ollama pull all-minilm` and `ollama pull qwen2.5:1.5b`. If port 11434 is occupied, check whether Ollama is already running.
+6. Run `npm run worker:ingest` in a separate, persistent trusted process, and `npm run dev` in another terminal. The worker requires Supabase and Ollama access and loads `.env.local`; `npm run worker:ingest -- --once` processes at most one job for diagnostics. Run the worker continuously for normal operation.
+7. Visit `http://localhost:3000`, create an account and sign in. Upload a file and wait until it is ready before asking questions. In Administration, invite a user; the email link must be accepted by the invited verified email account. Grant a workspace member access to a document separately using their user ID shown in Administration.
 
-2. In Supabase, run [the initial migration](supabase/migrations/001_initial.sql) followed by [the document version migration](supabase/migrations/003_document_versions.sql), [the hybrid-search migration](supabase/migrations/004_hybrid_search.sql), and [the BM25 migration](supabase/migrations/005_bm25_search.sql) in the SQL editor. They create tables, extensions, RLS policies, version tracking, and the retrieval function. Run them once against a new project; inspect them before applying them to an existing database.
-3. Configure Supabase Auth. Enable email/password sign-in. If email confirmation is enabled, set the Site URL and allow `http://localhost:3000/auth/callback` as a redirect URL for local development. Add the equivalent URL for your deployment.
-4. Copy the sample configuration and fill in your Supabase project URL and anon/publishable key:
+## Pipeline
 
-   ```bash
-   cp .env.example .env.local
-   ```
+```text
+Upload → private temporary storage + queued job → worker → extraction → overlapping chunks
+       → all-minilm embeddings → staged rows → atomic publication to Postgres / pgvector
+Question → workspace + document ACL → BM25 + vector search → rank fusion → optional reranker
+         → evidence recheck → streamed Qwen answer → optional citation assessment
+```
 
-   `OLLAMA_HOST` defaults to `http://127.0.0.1:11434`. The other Ollama variables choose the embedding and chat models. Do not use a Supabase service-role key as the public key.
+The worker retries transient failures with leased jobs. A previous published version stays searchable while an update is processed; failed jobs are visible in the document list. Temporary originals are deleted after terminal jobs are cleaned up. Interrupted uploads with an uncertain enqueue result can leave orphaned storage objects; operators should review and clean them safely. A document cannot be deleted through the app while its job or original-file cleanup is pending.
 
-5. Start Ollama if it is not already running, and download the models:
+| Configuration                                                  | Purpose                                                                    |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`    | Supabase endpoint and public key; RLS enforces user permissions.           |
+| `SUPABASE_SERVICE_ROLE_KEY`                                    | Server-only credential for the trusted worker; bypasses RLS.               |
+| `APP_URL`                                                      | Public application origin for invitation links.                            |
+| `OLLAMA_HOST`                                                  | Ollama endpoint; defaults to `http://127.0.0.1:11434`.                     |
+| `OLLAMA_EMBEDDING_MODEL`, `OLLAMA_CHAT_MODEL`                  | Defaults: `all-minilm` and `qwen2.5:1.5b`.                                 |
+| `RERANK_ENABLED`, `RERANK_MODEL`                               | Optional local cross-encoder; defaults to `Xenova/ms-marco-MiniLM-L-6-v2`. |
+| `CITATION_VERIFICATION_ENABLED`, `CITATION_VERIFICATION_MODEL` | Optional local NLI heuristic; defaults to `Xenova/nli-deberta-v3-xsmall`.  |
 
-   ```bash
-   ollama serve
-   ```
+The quantized reranker and NLI model download weights from Hugging Face on first use (approximately 23 MB and 87 MB respectively). Inference runs locally on the server; Ollama may be hosted separately. Changing the embedding model requires a compatible 384-dimensional model and reindexing existing documents; changing dimensions also requires a schema and index migration. Protect any remote inference endpoint because it receives document text.
 
-   In another terminal:
+## Formats and limits
 
-   ```bash
-   ollama pull all-minilm
-   ollama pull qwen2.5:1.5b
-   npm run dev
-   ```
+Text, Markdown, CSV, JSON, DOCX, text PDFs, XLS/XLSX and PNG/JPEG/WEBP are supported, up to 10 MB. Image processing extracts English text via OCR; scanned PDFs need separate OCR. Tables become text, not relational records. Audio, video, and general image understanding are not supported. Chunk overlap does not guarantee preservation of context.
 
-   If port 11434 is already in use, check whether Ollama is already running instead of starting another instance.
+Source upload time is not the effective date of a fact. The model is instructed to surface and cite conflicting evidence, but can miss contradictions or make unsupported claims. Citation assessments are fallible and run after streamed text is shown. BM25 uses English tokenization and computes statistics over accessible chunks; evaluate its performance and quality on your data. Evidence is checked again before inference, but access can change after the final check and already-streamed text cannot be recalled.
 
-6. Open [localhost:3000](http://localhost:3000), create an account at `/sign-up`, sign in, and open `/app`. Upload a document, wait for its status to become **ready**, and ask a question. Use the update icon on an owned document to upload a new version; the previous version stays searchable until the update completes. An owner can grant another existing Supabase user access by user UUID.
-
-The original upload is not retained. Extracted text, metadata, and vectors are stored in Supabase. Local inference runs on the configured Ollama host, which must be reachable from the application server; a remote host receives the text sent to it. The local Transformers.js reranker downloads model weights from Hugging Face on first use (the quantized model is roughly 23 MB); document text is processed locally.
-
-## Configuration
-
-| Variable                        | Description                                                                   |
-| ------------------------------- | ----------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`      | Supabase project URL.                                                         |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon/publishable key; authorization relies on RLS.                   |
-| `OLLAMA_HOST`                   | Ollama server URL, default `http://127.0.0.1:11434`.                          |
-| `OLLAMA_EMBEDDING_MODEL`        | Embedding model, default `all-minilm`.                                        |
-| `OLLAMA_CHAT_MODEL`             | Chat model, default `qwen2.5:1.5b`.                                           |
-| `RERANK_ENABLED`                | Set to `false` to use only reciprocal-rank fusion. Default: enabled.          |
-| `RERANK_MODEL`                  | Local Transformers.js cross-encoder, default `Xenova/ms-marco-MiniLM-L-6-v2`. |
-
-Changing embedding models requires a compatible 384-dimensional model and reindexing all documents. Changing dimensions additionally requires a database schema and index migration.
-
-## Supported input and limitations
-
-Text, Markdown, CSV, JSON, DOCX, text-based PDFs, XLS/XLSX, and PNG/JPEG/WEBP images are supported. Spreadsheet sheets are converted to labeled CSV text; images use English OCR. Scanned PDFs require OCR before upload. Image meaning, audio, video, and arbitrary file formats are not supported. Tables are extracted as text rather than preserved as structured relational data.
-
-Uploads are limited to 10 MB and are processed synchronously. Chunks and embeddings are batched, but large files or OCR can exceed server timeouts. Duplicate content for the same owner returns the existing document; a failed upload can be retried. If an interrupted initial upload remains in `processing`, delete it and upload it again. An interrupted version update can leave a pending version that requires administrative cleanup before retrying; the last published version remains searchable.
-
-### Simulation
-
-`/simulation` is public and requires no account. It uses real local chunking and browser-side lexical search for sample documents. Its vector values, database rows, access checks, and extractive response are illustrations: the simulation does not call Ollama or Supabase and does not perform vector search.
-
-### Limitations and security
-
-- Indexing timestamps are upload times, not dates when facts became true. Version numbers apply to explicit updates of one document; independently uploaded files are not automatically linked. The assistant is instructed to disclose retrieved conflicts and cite each claim; it may still miss or misinterpret conflicting information.
-- Hybrid search combines BM25 and vector ranks using reciprocal-rank fusion; a local cross-encoder then reranks up to 10 candidates. If it fails to load within 20 seconds, the app falls back to fusion ranking and indicates this in the chat. BM25 corpus statistics are computed over all accessible current chunks on every query and need performance testing for large collections. It uses English tokenization and is not guaranteed to match every identifier or language. The fixed topic classifier is not wired to analytics. A grounded answer can still be wrong, omit relevant details, or cite incorrectly. Check the displayed passages; source cards are retrieved context, not guaranteed verification of every claim.
-- Documents are private to owners unless granted to an existing user by UUID. The preliminary [workspace migration](supabase/migrations/002_workspace_foundation.sql) does **not** implement complete tenant isolation, invitations, or analytics; it is not required for the current application.
-- Add a durable ingestion queue, rate limits, file scanning, OCR resource controls, monitoring, prompt-injection defenses, and a security review before a production deployment.
-- A serverless host cannot run the local Ollama process itself. Host Ollama separately in an appropriate environment and secure access to it.
-- Keep `.env` files and user documents out of version control. A `.gitignore` rule does not untrack files that were committed previously; review repository history and rotate exposed credentials when necessary.
+Before deployment, validate all migrations, RLS, storage policies and invitation delivery against a disposable real Supabase project. Also address rate limiting, file scanning, resource limits, prompt-injection resistance, operational recovery, security review, and production observability. The app is not a substitute for those checks.
 
 ## Development
 
 ```bash
-npm run dev           # development server
-npm run typecheck     # TypeScript
-npm test              # Node test suite
-npm run format:check  # check Prettier formatting
-npm run format        # format supported files
-npm run build         # production build
+npm run typecheck
+npm test
+npm run format:check
+npm run build
 ```
 
-To build while a development server is using `.next`, run `NEXT_BUILD_DIR=.next-build npm run build`. To start that build, use `NEXT_BUILD_DIR=.next-build npm start`.
-
-The source is organized into `src/app` routes, `src/components` atoms/molecules/organisms/UI, `src/lib` integration and RAG code, `src/constants`, `src/helpers`, `src/store`, and `src/styles`. Database SQL is in `supabase/migrations`; tests are in `tests`.
+Run a build alongside a development server with `NEXT_BUILD_DIR=.next-build npm run build`. The code is organized under `src/app`, `src/components`, `src/lib`, `src/constants`, `src/helpers`, `src/store`, and `src/styles`. See [LEARN.md](LEARN.md), [architecture](docs/architecture.md), and [capability inventory](docs/rag-status.md).
 
 ## License
 
-[MIT](LICENSE). Third-party packages, models, and assets may have their own licenses; review them separately before redistribution or deployment.
+[MIT](LICENSE). Third-party dependencies and models have separate licenses.

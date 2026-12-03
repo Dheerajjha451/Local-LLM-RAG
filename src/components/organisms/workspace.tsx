@@ -7,7 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
@@ -28,6 +28,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  UsersRound,
 } from 'lucide-react';
 import { Button } from '@/components/atoms/button';
 import { Badge } from '@/components/atoms/badge';
@@ -35,12 +36,16 @@ import { DocumentRows } from '@/components/molecules/document-rows';
 import { StatCard } from '@/components/molecules/stat-card';
 import { DeleteSourceDialog } from '@/components/organisms/delete-source-dialog';
 import { AssistantChat } from '@/components/organisms/assistant-chat';
+import { WorkspaceAdmin } from '@/components/organisms/workspace-admin';
+import { CreateWorkspace } from '@/components/organisms/create-workspace';
 import { ArchitectureGuide } from '@/components/organisms/architecture-guide';
 import { browserClient } from '@/lib/supabase/browser';
 import { ACCEPTED_FILES } from '@/constants';
 import { useUI } from '@/store/ui';
+import { useWorkspace } from '@/store/workspace';
 import type { Document } from '@/types';
 
+type WorkspaceInfo = { id: string; name: string; role: 'admin' | 'member' };
 type DocumentsResponse = { documents: Document[]; userId: string; email: string | null };
 
 async function api(url: string, init?: RequestInit) {
@@ -71,6 +76,17 @@ function EmptyDocuments({ onAdd, disabled }: { onAdd: () => void; disabled: bool
 function Dashboard() {
   const router = useRouter();
   const { section, setSection } = useUI();
+  const { workspaceId, selectWorkspace } = useWorkspace();
+  const workspaceQuery = useQuery<{ workspaces: WorkspaceInfo[] }>({
+    queryKey: ['workspaces'],
+    queryFn: () => api('/api/workspaces'),
+    retry: false,
+  });
+  const workspaces = workspaceQuery.data?.workspaces;
+  const selectedWorkspace = workspaces?.find((workspace) => workspace.id === workspaceId);
+  useEffect(() => {
+    if (workspaces && !selectedWorkspace) selectWorkspace(workspaces[0]?.id ?? null);
+  }, [workspaces, selectedWorkspace, selectWorkspace]);
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const updateFileRef = useRef<HTMLInputElement>(null);
@@ -81,10 +97,11 @@ function Dashboard() {
   const [shareId, setShareId] = useState('');
   const [search, setSearch] = useState('');
   const docs = useQuery<DocumentsResponse>({
-    queryKey: ['documents'],
-    queryFn: () => api('/api/documents'),
+    queryKey: ['documents', selectedWorkspace?.id],
+    queryFn: () => api(`/api/documents?workspaceId=${encodeURIComponent(selectedWorkspace!.id)}`),
+    enabled: Boolean(selectedWorkspace),
     retry: false,
-    refetchInterval: 15_000,
+    refetchInterval: 5_000,
   });
   const documents = docs.data?.documents || [];
   const userEmail = docs.data?.email || '';
@@ -95,18 +112,27 @@ function Dashboard() {
     document.name.toLowerCase().includes(search.toLowerCase()),
   );
   const addDocument = () => fileRef.current?.click();
+  useEffect(() => {
+    if (selectedWorkspace && selectedWorkspace.role !== 'admin' && section === 'admin')
+      setSection('overview');
+  }, [selectedWorkspace, section, setSection]);
   const nav = [
     { id: 'overview' as const, label: 'Home', icon: LayoutGrid },
     { id: 'sources' as const, label: 'Documents', icon: Database },
     { id: 'playground' as const, label: 'Ask', icon: MessageSquareText },
     { id: 'docs' as const, label: 'Documentation', icon: FileText },
+    ...(selectedWorkspace?.role === 'admin'
+      ? [{ id: 'admin' as const, label: 'Administration', icon: UsersRound }]
+      : []),
     { id: 'settings' as const, label: 'Settings', icon: Settings },
   ];
 
   const upload = useMutation({
     mutationFn: async ({ file, documentId }: { file: File; documentId?: string }) => {
       const form = new FormData();
+      if (!selectedWorkspace) throw new Error('Select a workspace.');
       form.append('file', file);
+      form.append('workspaceId', selectedWorkspace.id);
       if (documentId) form.append('documentId', documentId);
       return api('/api/documents', { method: 'POST', body: form });
     },
@@ -114,10 +140,12 @@ function Dashboard() {
     onSuccess: (data, _, context) => {
       toast.success(
         data.duplicate
-          ? `Document already indexed (${data.document?.status}).`
+          ? data.document?.status === 'ready'
+            ? 'Document is already indexed.'
+            : 'This document is already queued or processing.'
           : data.updated
-            ? 'New version is ready to search.'
-            : 'Document is ready to search.',
+            ? 'New version queued for processing.'
+            : 'Document queued for processing.',
         { id: context.toastId },
       );
       queryClient.invalidateQueries({ queryKey: ['documents'] });
@@ -129,7 +157,10 @@ function Dashboard() {
   });
   const remove = useMutation({
     mutationFn: (id: string) =>
-      api(`/api/documents?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+      api(
+        `/api/documents?id=${encodeURIComponent(id)}&workspaceId=${encodeURIComponent(selectedWorkspace!.id)}`,
+        { method: 'DELETE' },
+      ),
     onSuccess: () => {
       setDeleteDoc(null);
       queryClient.invalidateQueries({ queryKey: ['documents'] });
@@ -144,7 +175,7 @@ function Dashboard() {
       await api(`/api/documents/${shareDoc.id}/access`, {
         method: revoke ? 'DELETE' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: shareId }),
+        body: JSON.stringify({ userId: shareId, workspaceId: selectedWorkspace?.id }),
       });
       toast.success(revoke ? 'Access removed.' : 'Access granted.');
       setShareDoc(null);
@@ -159,6 +190,7 @@ function Dashboard() {
       toast.error(error.message);
       return;
     }
+    selectWorkspace(null);
     queryClient.clear();
     router.replace('/sign-in');
     router.refresh();
@@ -181,8 +213,27 @@ function Dashboard() {
         <div className="workspace-select">
           <div className="workspace-icon">{initial}</div>
           <div>
-            <b title={userEmail || undefined}>{userEmail || 'Sign in'}</b>
-            <small>{isSigned ? 'Workspace' : 'No account selected'}</small>
+            <label htmlFor="workspace-selection" className="sr-only">
+              Workspace
+            </label>
+            <select
+              id="workspace-selection"
+              value={selectedWorkspace?.id || ''}
+              onChange={(event) => selectWorkspace(event.target.value)}
+              disabled={!workspaces?.length}
+            >
+              {!selectedWorkspace && (
+                <option value="">
+                  {workspaceQuery.isError ? 'Workspace unavailable' : 'Loading workspace…'}
+                </option>
+              )}
+              {workspaces?.map((workspace) => (
+                <option key={workspace.id} value={workspace.id}>
+                  {workspace.name}
+                </option>
+              ))}
+            </select>
+            <small>{selectedWorkspace?.role === 'admin' ? 'Administrator' : 'Member'}</small>
           </div>
         </div>
         <nav>
@@ -349,8 +400,12 @@ function Dashboard() {
               </section>
             </>
           )}
-          {section === 'playground' && (
-            <AssistantChat key={docs.data?.userId || 'signed-out'} signedIn={isSigned} />
+          {section === 'playground' && selectedWorkspace && (
+            <AssistantChat
+              key={`${docs.data?.userId}-${selectedWorkspace.id}`}
+              signedIn={isSigned}
+              workspaceId={selectedWorkspace.id}
+            />
           )}
           {section === 'settings' && (
             <>
@@ -391,6 +446,10 @@ function Dashboard() {
               </div>
             </>
           )}
+          {section === 'admin' && selectedWorkspace?.role === 'admin' && (
+            <WorkspaceAdmin key={selectedWorkspace.id} workspaceId={selectedWorkspace.id} />
+          )}
+          {section === 'settings' && <CreateWorkspace />}
           {section === 'docs' && <ArchitectureGuide />}
           <input
             ref={fileRef}

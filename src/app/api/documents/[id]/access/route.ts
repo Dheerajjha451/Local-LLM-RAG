@@ -1,8 +1,9 @@
+import { requireWorkspace } from '@/lib/supabase/workspace';
 import { z } from 'zod';
 import { NextResponse } from 'next/server';
 import { serverClient } from '@/lib/supabase/server';
 import { errorResponse } from '@/lib/errors';
-const schema = z.object({ userId: z.string().uuid() });
+const schema = z.object({ userId: z.string().uuid(), workspaceId: z.string().uuid() });
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const db = await serverClient();
@@ -10,8 +11,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       data: { user },
     } = await db.auth.getUser();
     if (!user) return errorResponse(new Error('Please sign in.'), 401);
-    const { userId } = schema.parse(await request.json());
+    const { userId, workspaceId: requestedWorkspace } = schema.parse(await request.json());
+    const workspaceId = await requireWorkspace(db, user.id, requestedWorkspace);
     const { id } = await params;
+    const { data: document, error: documentError } = await db
+      .from('documents')
+      .select('id')
+      .eq('id', id)
+      .eq('workspace_id', workspaceId)
+      .eq('owner_id', user.id)
+      .maybeSingle();
+    if (documentError || !document)
+      return errorResponse(new Error('Document not found in this workspace.'), 404);
     const { error } = await db.from('document_access').insert({ document_id: id, user_id: userId });
     if (error) throw error;
     return NextResponse.json({ ok: true });
@@ -26,8 +37,18 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       data: { user },
     } = await db.auth.getUser();
     if (!user) return errorResponse(new Error('Please sign in.'), 401);
-    const { userId } = schema.parse(await request.json());
+    const { userId, workspaceId: requestedWorkspace } = schema.parse(await request.json());
+    const workspaceId = await requireWorkspace(db, user.id, requestedWorkspace);
     const { id } = await params;
+    const { data: document, error: documentError } = await db
+      .from('documents')
+      .select('id')
+      .eq('id', id)
+      .eq('workspace_id', workspaceId)
+      .eq('owner_id', user.id)
+      .maybeSingle();
+    if (documentError || !document)
+      return errorResponse(new Error('Document not found in this workspace.'), 404);
     const { data, error } = await db
       .from('document_access')
       .delete()

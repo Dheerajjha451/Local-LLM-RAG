@@ -8,6 +8,17 @@ const config: NextConfig = {
     '@huggingface/transformers',
     'onnxruntime-node',
   ],
+  async headers() {
+    return [
+      {
+        source: '/invite',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'Cache-Control', value: 'no-store' },
+        ],
+      },
+    ];
+  },
   experimental: { serverActions: { bodySizeLimit: '10mb' } },
 };
 export default config;

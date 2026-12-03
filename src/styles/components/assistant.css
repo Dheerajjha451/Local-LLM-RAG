@@ -186,3 +186,17 @@
   margin: 12px 0;
   font-size: 13px;
 }
+.citation-check-report {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid #d8e6dc;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.citation-check-report summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.citation-check-report p {
+  margin: 8px 0;
+}

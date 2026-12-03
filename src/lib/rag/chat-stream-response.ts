@@ -1,4 +1,5 @@
 import type { Source } from '@/types';
+import type { CitationReport } from './citation-verification';
 import type { ChatStreamEvent } from './chat-stream';
 
 /** Send sources first, then incremental model output; report errors after headers are sent. */
@@ -7,6 +8,7 @@ export function chatStreamResponse(
   generate: (signal: AbortSignal) => AsyncIterable<string>,
   signal?: AbortSignal,
   ranking?: 'applied' | 'disabled' | 'fallback' | 'not-needed',
+  verify?: (answer: string, signal: AbortSignal) => Promise<CitationReport>,
 ) {
   const encoder = new TextEncoder();
   const abortController = new AbortController();
@@ -17,6 +19,9 @@ export function chatStreamResponse(
   const cleanup = () => signal?.removeEventListener('abort', abort);
   let closed = false;
   let sentSources = false;
+  let generationComplete = false;
+  let checked = false;
+  let answer = '';
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {
       if (closed) return;
@@ -36,14 +41,40 @@ export function chatStreamResponse(
           controller.close();
           return;
         }
-        const next = await iterator.next();
-        if (closed) return;
-        if (next.done) {
+        if (generationComplete && verify && !checked) {
+          checked = true;
+          let report: CitationReport;
+          try {
+            report = await verify(answer, abortController.signal);
+          } catch {
+            report = { status: 'unavailable', claims: [], truncated: false };
+          }
+          if (closed) return;
+          emit({ type: 'citation-check', report });
+          return;
+        }
+        if (generationComplete) {
           emit({ type: 'done' });
           closed = true;
           cleanup();
           controller.close();
-        } else if (next.value) emit({ type: 'delta', text: next.value });
+          return;
+        }
+        const next = await iterator.next();
+        if (closed) return;
+        if (next.done) {
+          generationComplete = true;
+          if (verify) emit({ type: 'citation-checking' });
+          else {
+            emit({ type: 'done' });
+            closed = true;
+            cleanup();
+            controller.close();
+          }
+        } else if (next.value) {
+          answer += next.value;
+          emit({ type: 'delta', text: next.value });
+        }
       } catch (error) {
         if (closed) return;
         console.error('Chat generation failed:', error);

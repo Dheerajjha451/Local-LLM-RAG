@@ -16,6 +16,7 @@ const sourceSchema = z.object({
 export async function revalidateEvidence(
   db: Awaited<ReturnType<typeof serverClient>>,
   sources: Source[],
+  workspaceId: string,
 ): Promise<Source[]> {
   const parsed = z.array(sourceSchema).safeParse(sources);
   if (!parsed.success) throw new Error('Retrieved source metadata is invalid. Please try again.');
@@ -24,7 +25,11 @@ export async function revalidateEvidence(
   const chunkIds = [...new Set(sources.map((source) => source.id))];
   // Both queries use the signed-in user’s client and must succeed; no service role or cache.
   const [documents, chunks] = await Promise.all([
-    db.from('documents').select('id,status,current_version,updated_at').in('id', documentIds),
+    db
+      .from('documents')
+      .select('id,status,current_version,updated_at')
+      .eq('workspace_id', workspaceId)
+      .in('id', documentIds),
     db.from('document_chunks').select('id,document_id,version,content').in('id', chunkIds),
   ]);
   if (documents.error || chunks.error || !documents.data || !chunks.data)
