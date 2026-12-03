@@ -62,7 +62,7 @@ The server embeds the rewritten and, when different, original question. It calls
 
 ## 7. Generate an answer and show citations
 
-`answer` in `src/lib/rag/models.ts` gives Qwen the question, numbered excerpts, and instructions to answer from those excerpts, cite sources, and treat source text as untrusted. `src/components/organisms/assistant-chat.tsx` renders the answer as Markdown and presents the retrieved sources with document and chunk IDs.
+`answer` in `src/lib/rag/models.ts` gives Qwen the question, numbered excerpts, and instructions to answer from those excerpts, cite sources, and treat source text as untrusted. `src/components/organisms/assistant-chat.tsx` receives newline-delimited source and answer events, renders the answer incrementally as Markdown, and presents the retrieved sources with document and chunk IDs. If generation is interrupted, partial text remains visible with an error and is excluded from follow-up history. Retrieval and question rewriting happen before answer streaming begins.
 
 The model can still hallucinate or cite incorrectly; source cards represent retrieved passages and are not a guarantee that each claim is supported. Conversations currently remain in the browser session rather than a persistent conversation store.
 

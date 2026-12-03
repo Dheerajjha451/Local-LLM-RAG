@@ -1,8 +1,9 @@
-import { NextResponse } from 'next/server';
 import { serverClient } from '@/lib/supabase/server';
-import { embed, answer, resolveQuestion } from '@/lib/rag/models';
+import { embed, streamAnswer, resolveQuestion } from '@/lib/rag/models';
 import { chatRequestSchema } from '@/lib/rag/conversation';
 import { errorResponse } from '@/lib/errors';
+import { chatStreamResponse } from '@/lib/rag/chat-stream-response';
+import type { Source } from '@/types';
 import { conversationalReply } from '@/lib/rag/intent';
 
 export async function POST(request: Request) {
@@ -20,7 +21,14 @@ export async function POST(request: Request) {
       );
     const { question, previousQuestions, previousAnswer } = parsed.data;
     const reply = conversationalReply(question);
-    if (reply) return NextResponse.json({ answer: reply, sources: [] });
+    if (reply)
+      return chatStreamResponse(
+        [],
+        async function* () {
+          yield reply;
+        },
+        request.signal,
+      );
 
     const resolved = await resolveQuestion(question, previousQuestions, previousAnswer);
     async function search(query: string) {
@@ -37,10 +45,7 @@ export async function POST(request: Request) {
       search(resolved),
       ...(resolved !== question ? [search(question)] : []),
     ]);
-    const uniqueSources = new Map<
-      string,
-      { id: string; similarity: number; name: string; content: string }
-    >();
+    const uniqueSources = new Map<string, Source>();
     for (const source of searches.flat()) {
       const existing = uniqueSources.get(source.id);
       if (!existing || source.similarity > existing.similarity)
@@ -59,18 +64,24 @@ export async function POST(request: Request) {
       sources = await search(previousQuestions[previousQuestions.length - 1]);
     }
     if (!sources.length)
-      return NextResponse.json({
-        answer:
-          'I couldn’t find a relevant passage in the documents you can access. Try naming the person or document, or rephrasing your question.',
-        sources: [],
-      });
+      return chatStreamResponse(
+        [],
+        async function* () {
+          yield 'I couldn’t find a relevant passage in the documents you can access. Try naming the person or document, or rephrasing your question.';
+        },
+        request.signal,
+      );
     const context = sources
       .map(
         (source: { name: string; content: string }, index: number) =>
           `[${index + 1}] ${source.name}\n${source.content}`,
       )
       .join('\n\n');
-    return NextResponse.json({ answer: await answer(resolved, context), sources });
+    return chatStreamResponse(
+      sources,
+      (signal) => streamAnswer(resolved, context, signal),
+      request.signal,
+    );
   } catch (error) {
     return errorResponse(error);
   }

@@ -80,9 +80,17 @@ export async function resolveQuestion(
   }
 }
 
-export async function answer(question: string, context: string): Promise<string> {
+export async function* streamAnswer(
+  question: string,
+  context: string,
+  signal?: AbortSignal,
+): AsyncGenerator<string> {
+  const client = new Ollama({ host: process.env.OLLAMA_HOST || 'http://127.0.0.1:11434' });
+  const abort = () => client.abort();
+  signal?.addEventListener('abort', abort, { once: true });
   try {
-    const result = await ollama.chat({
+    if (signal?.aborted) throw new Error('Request cancelled.');
+    const result = await client.chat({
       model: process.env.OLLAMA_CHAT_MODEL || 'qwen2.5:1.5b',
       messages: [
         {
@@ -92,11 +100,21 @@ export async function answer(question: string, context: string): Promise<string>
         },
         { role: 'user', content: `Source excerpts:\n${context}\n\nQuestion: ${question}` },
       ],
-      stream: false,
+      stream: true,
       options: { temperature: 0.2, num_predict: 512 },
     });
-    return result.message.content || 'The local model returned an empty response.';
+    let received = false;
+    for await (const part of result) {
+      if (part.message.content) {
+        received = true;
+        yield part.message.content;
+      }
+    }
+    if (!received) throw new Error('The local model returned an empty response.');
   } catch (error) {
     throw localModelError(error);
+  } finally {
+    signal?.removeEventListener('abort', abort);
+    client.abort();
   }
 }

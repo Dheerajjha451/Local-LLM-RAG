@@ -5,8 +5,15 @@ import { createPortal } from 'react-dom';
 import { Bot, Send, LoaderCircle, RotateCcw } from 'lucide-react';
 import { Streamdown } from 'streamdown';
 import type { ChatResponse } from '@/types';
+import { readChatStream } from '@/lib/rag/chat-stream';
 
-type Turn = { id: string; question: string; response?: ChatResponse; error?: string };
+type Turn = {
+  id: string;
+  question: string;
+  response?: ChatResponse;
+  error?: string;
+  complete?: boolean;
+};
 
 export function AssistantChat({ signedIn }: { signedIn: boolean }) {
   const [question, setQuestion] = useState('');
@@ -16,6 +23,8 @@ export function AssistantChat({ signedIn }: { signedIn: boolean }) {
   useEffect(() => {
     setHeaderTarget(document.getElementById('chat-navigation-header'));
   }, []);
+  const requestRef = useRef<AbortController | null>(null);
+  useEffect(() => () => requestRef.current?.abort(), []);
   const conversationRef = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
   useEffect(() => {
@@ -38,23 +47,40 @@ export function AssistantChat({ signedIn }: { signedIn: boolean }) {
     setPending(true);
     try {
       const previousQuestions = turns
-        .filter((turn) => turn.response)
+        .filter((turn) => turn.response && turn.complete)
         .slice(-4)
         .map((turn) => turn.question);
       const previousSourcedTurn = [...turns]
         .reverse()
-        .find((turn) => turn.response?.sources.length);
+        .find((turn) => turn.complete && turn.response?.sources.length);
       const previousAnswer = previousSourcedTurn?.response?.answer.slice(0, 1500);
+      const controller = new AbortController();
+      requestRef.current = controller;
       const response = await fetch('/api/chat', {
+        signal: controller.signal,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: text, previousQuestions, previousAnswer }),
       });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Could not get an answer.');
-      setTurns((previous) =>
-        previous.map((turn) => (turn.id === id ? { ...turn, response: body } : turn)),
-      );
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error || 'Could not get an answer.');
+      }
+      if (!response.body) throw new Error('Streaming is unavailable in this browser.');
+      await readChatStream(response.body, (event) => {
+        setTurns((previous) =>
+          previous.map((turn) => {
+            if (turn.id !== id) return turn;
+            const current = turn.response || { answer: '', sources: [] };
+            if (event.type === 'sources')
+              return { ...turn, response: { ...current, sources: event.sources } };
+            if (event.type === 'delta')
+              return { ...turn, response: { ...current, answer: current.answer + event.text } };
+            if (event.type === 'done') return { ...turn, complete: true };
+            return turn;
+          }),
+        );
+      });
     } catch (error) {
       setTurns((previous) =>
         previous.map((turn) =>
@@ -67,6 +93,7 @@ export function AssistantChat({ signedIn }: { signedIn: boolean }) {
         ),
       );
     } finally {
+      requestRef.current = null;
       setPending(false);
     }
   }
@@ -123,9 +150,22 @@ export function AssistantChat({ signedIn }: { signedIn: boolean }) {
               <div className="assistant-message-body">
                 {turn.response ? (
                   <>
-                    <div className="markdown">
-                      <Streamdown mode="static">{turn.response.answer}</Streamdown>
-                    </div>
+                    {turn.response.answer ? (
+                      <div className="markdown">
+                        <Streamdown mode={turn.complete ? 'static' : 'streaming'}>
+                          {turn.response.answer}
+                        </Streamdown>
+                      </div>
+                    ) : !turn.error ? (
+                      <p>
+                        <LoaderCircle size={16} className="spin" /> Generating answer…
+                      </p>
+                    ) : null}
+                    {turn.error && (
+                      <p className="error" role="alert">
+                        {turn.error}
+                      </p>
+                    )}
                     {turn.response.sources.length > 0 && (
                       <details className="assistant-sources">
                         <summary>

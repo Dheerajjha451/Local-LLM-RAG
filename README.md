@@ -8,7 +8,7 @@ Context Studio is a document question-answering workspace built with Next.js, Su
 
 - Upload supported text documents, spreadsheets, and images; process text and image OCR into searchable passages.
 - Generate 384-dimensional embeddings locally with Ollama and search with pgvector cosine similarity.
-- Ask questions in a chat interface and inspect retrieved excerpts, document IDs, and chunk IDs.
+- Ask questions in a chat interface with streamed answers and inspect retrieved excerpts, document IDs, and chunk IDs.
 - Authenticate with Supabase and use row-level security for private documents and explicit per-user document grants.
 - Avoid repeat ingestion using a per-owner SHA-256 content hash.
 - Explore a public, browser-only [simulation](#simulation) of the ingestion and retrieval flow.
