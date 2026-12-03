@@ -4,7 +4,7 @@ This guide walks through the implementation in the order a document moves throug
 
 ## 1. Set up the application
 
-Start with [the README setup](README.md#getting-started): install Node dependencies, create a Supabase project, apply `supabase/migrations/001_initial.sql` and `supabase/migrations/003_document_versions.sql`, configure `.env.local`, install Ollama, and pull `all-minilm` and `qwen2.5:1.5b`.
+Start with [the README setup](README.md#getting-started): install Node dependencies, create a Supabase project, apply `supabase/migrations/001_initial.sql`, `supabase/migrations/003_document_versions.sql`, `supabase/migrations/004_hybrid_search.sql`, and `supabase/migrations/005_bm25_search.sql`, configure `.env.local`, install Ollama, and pull `all-minilm` and `qwen2.5:1.5b`.
 
 The application uses the Next.js App Router. `src/app` contains pages and API route handlers. Shared UI is organized into `src/components/atoms`, `molecules`, `organisms`, and `ui`; styles are grouped under `src/styles`. Zustand stores the selected dashboard section and TanStack Query manages document requests and mutations.
 
@@ -32,7 +32,7 @@ RLS policies allow owners to manage their documents and grant access. Recipients
 
 **Try it:** In a test project, use two accounts. Confirm the second cannot see the first account's document until the owner grants that user's UUID, then confirm access disappears after revocation. Do not use a service-role client to test user-level permissions.
 
-`003_document_versions.sql` adds versioned chunks, indexing timestamps, and transactional publication. It preserves document IDs and grants while an update is processed. Search returns only the current published version; older chunks remain in the database until the document is deleted. `002_workspace_foundation.sql` is unfinished groundwork. It does not add working invitations, analytics, or complete tenant isolation. The current application uses the first migration.
+`003_document_versions.sql` adds versioned chunks, indexing timestamps, and transactional publication. It preserves document IDs and grants while an update is processed. Search returns only the current published version; older chunks remain in the database until the document is deleted. `002_workspace_foundation.sql` is unfinished groundwork. It does not add working invitations, analytics, or complete tenant isolation. The current application uses migrations 001, 003, 004, and 005.
 
 ## 4. Ingest a document
 
@@ -56,7 +56,7 @@ Extraction has limits: scanned PDFs need separate OCR, spreadsheet cells lose th
 
 `src/app/api/chat/route.ts` validates incoming questions and bounded conversation history with Zod. For a follow-up, `resolveQuestion` can ask the chat model to rewrite the question as a standalone search query; the previous answer is only an untrusted subject hint, not evidence.
 
-The server embeds the rewritten and, when different, original question. It calls `match_chunks`, which orders permitted ready chunks by pgvector cosine distance and returns similarity scores. Results are deduplicated and sorted by similarity; a previous question can act as a fallback search hint for some pronoun-based follow-ups. There is no separate reranking model.
+The server embeds the rewritten and, when different, original question. It calls `match_chunks` for vector matches and `search_chunks_lexical` for BM25-ranked English full-text matches. BM25 corpus statistics are computed from only the user’s accessible, current-version chunks. Both use RLS and only current document versions. Reciprocal-rank fusion merges the ranked lists without mixing their score scales; a previous question can act as a fallback search hint for some pronoun-based follow-ups. By default a local quantized cross-encoder reranks up to 10 authorized candidates; if it fails to load, ranking falls back to reciprocal-rank fusion. `RERANK_ENABLED=false` disables it. The first use downloads model weights; inference runs locally.
 
 **Try it:** Ask a question about a ready document, then inspect the source cards. Try a follow-up that uses a pronoun. Retrieval may still fail, especially with a small embedding model; name the subject explicitly when needed.
 
@@ -64,7 +64,7 @@ The server embeds the rewritten and, when different, original question. It calls
 
 `answer` in `src/lib/rag/models.ts` gives Qwen the question, numbered excerpts, and instructions to answer from those excerpts, cite sources, and treat source text as untrusted. `src/components/organisms/assistant-chat.tsx` receives newline-delimited source and answer events, renders the answer incrementally as Markdown, and presents the retrieved sources with document and chunk IDs. If generation is interrupted, partial text remains visible with an error and is excluded from follow-up history. Retrieval and question rewriting happen before answer streaming begins.
 
-Citations include the version and indexing timestamp. When retrieved sources conflict, the prompt asks the model to prefer the newer indexed source; it can still miss newer evidence or misinterpret a conflict. Indexing dates do not establish when underlying facts became true. The model can still hallucinate or cite incorrectly; source cards represent retrieved passages and are not a guarantee that each claim is supported. Conversations currently remain in the browser session rather than a persistent conversation store.
+Citations include the version and indexing timestamp. When retrieved sources conflict, the prompt asks the model to explain and cite both sides rather than decide based only on indexing time; it can still miss newer evidence or misinterpret a conflict. Indexing dates do not establish when underlying facts became true. The model can still hallucinate or cite incorrectly; source cards represent retrieved passages and are not a guarantee that each claim is supported. Conversations currently remain in the browser session rather than a persistent conversation store.
 
 **Try it:** Compare a generated statement with its cited passage, then ask for something absent from the document. Observe whether the assistant acknowledges that the information is missing.
 
@@ -74,7 +74,17 @@ The public simulator in `src/components/organisms/simulation-studio.tsx` animate
 
 The vector values, Postgres rows, permissions, and extractive answer are explicitly simulated. No Ollama, Supabase, or real pgvector calls occur on that page. The owner/visitor switch illustrates access behavior and does not change application permissions.
 
-## 9. Verify and extend
+## 9. Evaluate retrieval
+
+`src/lib/rag/evaluation.ts` calculates precision@K, recall@K, reciprocal rank, binary NDCG@K, and hit rate for labeled results. Prepare a JSON array of objects with `id`, `relevant` (gold chunk IDs), and `retrieved` (ranked chunk IDs), then run:
+
+```bash
+npm run evaluate:retrieval -- path/to/labeled-results.json 5
+```
+
+Create separate development and held-out datasets, using permission-appropriate evidence and anonymized queries. Metrics for cases with no relevant evidence are reported as null for recall, reciprocal rank, NDCG and hit rate; evaluate abstention and authorization separately. These metrics do not measure answer correctness or citation faithfulness.
+
+## 10. Verify and extend
 
 ```bash
 npm run typecheck
@@ -86,3 +96,7 @@ npm run build
 Tests cover chunking, conversation validation, intent, simulation search, landing markup, and selected hydration paths. These do not replace end-to-end tests with real Supabase users, RLS, OCR, and Ollama.
 
 For a production deployment, plan a durable ingestion worker with retries, rate limiting, file scanning, OCR resource limits, observability, stronger injection defenses, tenant and RLS tests, and a security review. Set up a secured Ollama service reachable by the application, or deliberately integrate another inference provider. Review model and dependency licenses separately from this repository's MIT license.
+
+### Retrieval access integration test
+
+On a disposable Supabase **test** project with migrations 001, 003, 004, and 005 applied, connect with a privileged PostgreSQL test account and run `psql "$TEST_DATABASE_URL" -f tests/integration/hybrid_rls.sql`. The test creates temporary users and document fixtures inside a rolled-back transaction, switches into the authenticated role, and checks that both BM25 and vector search enforce document access and exclude older versions. Never run fixture-creation tests against production. This validates document ACLs, not tenant isolation. The test was checked locally with vector operations stubbed; verify it against the actual Supabase/pgvector version used in your test project.

@@ -6,6 +6,7 @@ import { hydrateRoot } from 'react-dom/client';
 import { JSDOM } from 'jsdom';
 import { AppToaster } from '../src/components/ui/toaster';
 import { DocumentRows } from '../src/components/molecules/document-rows';
+import { SimulationStudio } from '../src/components/organisms/simulation-studio';
 import { RagSandbox } from '../src/components/organisms/rag-sandbox';
 import { formatDocumentDate, formatDocumentDateTime } from '../src/helpers/format-document-date';
 
@@ -52,6 +53,7 @@ test('toaster, document list and simulation hydrate without mismatches', async (
       onUpdate: () => {},
     }),
     createElement(RagSandbox),
+    createElement(SimulationStudio),
   );
   const html = renderToString(element);
   const dom = new JSDOM(
@@ -95,6 +97,17 @@ test('toaster, document list and simulation hydrate without mismatches', async (
     });
     assert.deepEqual(errors, []);
     assert.equal(document.querySelector('.source-name b')?.textContent, 'Test document');
+    const simulator = document.querySelector('.sim-workspace')!;
+    const question = simulator.querySelector<HTMLInputElement>('input:not([type=checkbox])')!;
+    assert.match(question.value, /refund/i);
+    const step = [...simulator.querySelectorAll<HTMLButtonElement>('.sim-buttons button')].find(
+      (button) => button.textContent === 'Step',
+    )!;
+    await act(async () => step.click());
+    assert.match(simulator.querySelector('.sim-current')!.textContent!, /STEP 1 OF 9/);
+    await act(async () => simulator.querySelector<HTMLButtonElement>('.sim-reset')!.click());
+    assert.match(simulator.querySelector('.sim-current')!.textContent!, /READY/);
+
     const stepButtons = () => [
       ...document.querySelectorAll<HTMLButtonElement>('.flow-board button'),
     ];

@@ -6,6 +6,7 @@ export function chatStreamResponse(
   sources: Source[],
   generate: (signal: AbortSignal) => AsyncIterable<string>,
   signal?: AbortSignal,
+  ranking?: 'applied' | 'disabled' | 'fallback' | 'not-needed',
 ) {
   const encoder = new TextEncoder();
   const abortController = new AbortController();
@@ -23,7 +24,7 @@ export function chatStreamResponse(
         controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       if (!sentSources) {
         sentSources = true;
-        emit({ type: 'sources', sources });
+        emit({ type: 'sources', sources, ...(ranking ? { ranking } : {}) });
         return;
       }
       try {

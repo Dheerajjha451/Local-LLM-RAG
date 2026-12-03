@@ -5,7 +5,7 @@ Context Studio is a document question-answering workspace built with Next.js, Su
 ## Features
 
 - Upload supported text documents, spreadsheets, and images; process text and image OCR into searchable passages.
-- Generate 384-dimensional embeddings locally with Ollama and search with pgvector cosine similarity.
+- Generate 384-dimensional embeddings locally with Ollama and combine pgvector cosine search with BM25 keyword ranking.
 - Ask questions in a chat interface with streamed answers and inspect retrieved excerpts, document IDs, and chunk IDs.
 - Authenticate with Supabase and use row-level security for private documents and explicit per-user document grants.
 - Avoid repeat ingestion using a per-owner SHA-256 content hash.
@@ -16,7 +16,7 @@ Context Studio is a document question-answering workspace built with Next.js, Su
 ```text
 Upload → extract text → overlapping chunks → Ollama all-minilm → Postgres + pgvector
                                                                       ↓
-Question → question embedding → RLS-filtered vector search → passages → Ollama Qwen → answer
+Question → semantic + BM25 retrieval → RLS checks → rank fusion → local reranker → Ollama Qwen
 ```
 
 Ollama creates embeddings; pgvector stores and compares them. The retrieval function runs with the caller's permissions. The assistant receives retrieved excerpts as context and attempts to cite them. See [the architecture notes](docs/architecture.md) and [LEARN.md](LEARN.md) for implementation details.
@@ -44,7 +44,7 @@ Ollama creates embeddings; pgvector stores and compares them. The retrieval func
    npm ci
    ```
 
-2. In Supabase, run [the initial migration](supabase/migrations/001_initial.sql) followed by [the document version migration](supabase/migrations/003_document_versions.sql) in the SQL editor. They create tables, extensions, RLS policies, version tracking, and the retrieval function. Run it once against a new project; inspect it before applying it to an existing database.
+2. In Supabase, run [the initial migration](supabase/migrations/001_initial.sql) followed by [the document version migration](supabase/migrations/003_document_versions.sql), [the hybrid-search migration](supabase/migrations/004_hybrid_search.sql), and [the BM25 migration](supabase/migrations/005_bm25_search.sql) in the SQL editor. They create tables, extensions, RLS policies, version tracking, and the retrieval function. Run them once against a new project; inspect them before applying them to an existing database.
 3. Configure Supabase Auth. Enable email/password sign-in. If email confirmation is enabled, set the Site URL and allow `http://localhost:3000/auth/callback` as a redirect URL for local development. Add the equivalent URL for your deployment.
 4. Copy the sample configuration and fill in your Supabase project URL and anon/publishable key:
 
@@ -72,17 +72,19 @@ Ollama creates embeddings; pgvector stores and compares them. The retrieval func
 
 6. Open [localhost:3000](http://localhost:3000), create an account at `/sign-up`, sign in, and open `/app`. Upload a document, wait for its status to become **ready**, and ask a question. Use the update icon on an owned document to upload a new version; the previous version stays searchable until the update completes. An owner can grant another existing Supabase user access by user UUID.
 
-The original upload is not retained. Extracted text, metadata, and vectors are stored in Supabase. Local inference runs on the configured Ollama host, which must be reachable from the application server; a remote host receives the text sent to it.
+The original upload is not retained. Extracted text, metadata, and vectors are stored in Supabase. Local inference runs on the configured Ollama host, which must be reachable from the application server; a remote host receives the text sent to it. The local Transformers.js reranker downloads model weights from Hugging Face on first use (the quantized model is roughly 23 MB); document text is processed locally.
 
 ## Configuration
 
-| Variable                        | Description                                                 |
-| ------------------------------- | ----------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`      | Supabase project URL.                                       |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon/publishable key; authorization relies on RLS. |
-| `OLLAMA_HOST`                   | Ollama server URL, default `http://127.0.0.1:11434`.        |
-| `OLLAMA_EMBEDDING_MODEL`        | Embedding model, default `all-minilm`.                      |
-| `OLLAMA_CHAT_MODEL`             | Chat model, default `qwen2.5:1.5b`.                         |
+| Variable                        | Description                                                                   |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | Supabase project URL.                                                         |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon/publishable key; authorization relies on RLS.                   |
+| `OLLAMA_HOST`                   | Ollama server URL, default `http://127.0.0.1:11434`.                          |
+| `OLLAMA_EMBEDDING_MODEL`        | Embedding model, default `all-minilm`.                                        |
+| `OLLAMA_CHAT_MODEL`             | Chat model, default `qwen2.5:1.5b`.                                           |
+| `RERANK_ENABLED`                | Set to `false` to use only reciprocal-rank fusion. Default: enabled.          |
+| `RERANK_MODEL`                  | Local Transformers.js cross-encoder, default `Xenova/ms-marco-MiniLM-L-6-v2`. |
 
 Changing embedding models requires a compatible 384-dimensional model and reindexing all documents. Changing dimensions additionally requires a database schema and index migration.
 
@@ -98,8 +100,8 @@ Uploads are limited to 10 MB and are processed synchronously. Chunks and embeddi
 
 ### Limitations and security
 
-- Indexing timestamps are upload times, not dates when facts became true. Version numbers apply to explicit updates of one document; independently uploaded files are not automatically linked. The assistant is instructed to prefer newer retrieved evidence when facts conflict, but semantic search or the model may miss or misinterpret newer information.
-- A grounded answer can still be wrong, omit relevant details, or cite incorrectly. Check the displayed passages; source cards are retrieved context, not guaranteed verification of every claim.
+- Indexing timestamps are upload times, not dates when facts became true. Version numbers apply to explicit updates of one document; independently uploaded files are not automatically linked. The assistant is instructed to disclose retrieved conflicts and cite each claim; it may still miss or misinterpret conflicting information.
+- Hybrid search combines BM25 and vector ranks using reciprocal-rank fusion; a local cross-encoder then reranks up to 10 candidates. If it fails to load within 20 seconds, the app falls back to fusion ranking and indicates this in the chat. BM25 corpus statistics are computed over all accessible current chunks on every query and need performance testing for large collections. It uses English tokenization and is not guaranteed to match every identifier or language. The fixed topic classifier is not wired to analytics. A grounded answer can still be wrong, omit relevant details, or cite incorrectly. Check the displayed passages; source cards are retrieved context, not guaranteed verification of every claim.
 - Documents are private to owners unless granted to an existing user by UUID. The preliminary [workspace migration](supabase/migrations/002_workspace_foundation.sql) does **not** implement complete tenant isolation, invitations, or analytics; it is not required for the current application.
 - Add a durable ingestion queue, rate limits, file scanning, OCR resource controls, monitoring, prompt-injection defenses, and a security review before a production deployment.
 - A serverless host cannot run the local Ollama process itself. Host Ollama separately in an appropriate environment and secure access to it.

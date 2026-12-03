@@ -105,3 +105,17 @@ test('cancelling the response signals the generator', async () => {
   await reader.cancel();
   assert.equal(signal?.aborted, true);
 });
+
+test('communicates fallback ranking to the client', async () => {
+  const response = chatStreamResponse(
+    [source],
+    async function* () {
+      yield 'answer [1]';
+    },
+    undefined,
+    'fallback',
+  );
+  const events: ChatStreamEvent[] = [];
+  await readChatStream(response.body!, (event) => events.push(event));
+  assert.deepEqual(events[0], { type: 'sources', sources: [source], ranking: 'fallback' });
+});

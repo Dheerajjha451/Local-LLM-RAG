@@ -1,7 +1,11 @@
 import type { Source } from '@/types';
 
 export type ChatStreamEvent =
-  | { type: 'sources'; sources: Source[] }
+  | {
+      type: 'sources';
+      sources: Source[];
+      ranking?: 'applied' | 'disabled' | 'fallback' | 'not-needed';
+    }
   | { type: 'delta'; text: string }
   | { type: 'error'; message: string }
   | { type: 'done' };

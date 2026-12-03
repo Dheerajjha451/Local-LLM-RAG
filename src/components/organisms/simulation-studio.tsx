@@ -2,7 +2,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { examples } from '@/constants/simulation';
+import { examples, pipelineDetails } from '@/constants/simulation';
 import { documentChunks, searchSimulation, type LabDocument } from '@/lib/simulation/search';
 const Flow = dynamic(() => import('@/components/molecules/process-flow'), {
   ssr: false,
@@ -12,38 +12,6 @@ const ChunkGraph = dynamic(() => import('@/components/molecules/retrieval-canvas
   ssr: false,
   loading: () => <div className="lab-canvas">Loading chunk graph…</div>,
 });
-const details = [
-  ['Upload', 'The application checks the file and computes a hash for idempotency.'],
-  ['Extract', 'A parser extracts text from the source. This sample already contains text.'],
-  [
-    'Chunk',
-    'The application splits text into overlapping passages, up to 420 characters with approximately 15% overlap.',
-  ],
-  [
-    'Embed',
-    'Ollama all-minilm converts each passage to a 384-dimensional embedding. pgvector stores and searches vectors; it does not generate them.',
-  ],
-  [
-    'Store',
-    'Each passage is associated with its document ID and an embedding in a Postgres vector(384) column. A pgvector HNSW index supports cosine search.',
-  ],
-  [
-    'Access control',
-    'Supabase Auth and row-level security restrict retrieval to the owner or a user with an explicit document grant.',
-  ],
-  [
-    'Retrieve',
-    'The real app embeds the question and searches accessible chunks using pgvector cosine distance. This walkthrough uses browser-side lexical search.',
-  ],
-  [
-    'Rank',
-    'The app merges retrieved results, removes duplicate chunks and sorts by similarity. It does not currently run a separate reranker model.',
-  ],
-  [
-    'Answer',
-    'Qwen receives the question and retrieved passages. Here the preview quotes a matching passage; it is not an AI-generated response.',
-  ],
-];
 export function SimulationStudio() {
   const [sample, setSample] = useState(0);
   const [stage, setStage] = useState(-1);
@@ -216,18 +184,18 @@ export function SimulationStudio() {
             <div className="sim-head">
               <div>
                 <span>PROCESSING FLOW</span>
-                <h2>{stage < 0 ? 'Ready to start' : details[view][0]}</h2>
+                <h2>{stage < 0 ? 'Ready to start' : pipelineDetails[view][0]}</h2>
               </div>
               <span>{stage < 0 ? 'Not started' : `${stage + 1} / 9 steps complete`}</span>
             </div>
             <Flow stage={stage} onSelect={setView} />
             <div className="sim-current" role="status">
               <span>{stage < 0 ? 'READY' : `STEP ${view + 1} OF 9`}</span>
-              <h3>{details[view][0]}</h3>
+              <h3>{pipelineDetails[view][0]}</h3>
               <p>
                 {stage < 0
                   ? 'Press Run to watch the full flow or Step to inspect each stage.'
-                  : details[view][1]}
+                  : pipelineDetails[view][1]}
               </p>
               {view === 1 && stage >= 1 && (
                 <details>
@@ -260,18 +228,37 @@ export function SimulationStudio() {
                 </p>
               )}
               {view === 6 && stage >= 6 && (
-                <p>
-                  {results.length} lexical matches for “{question}”.
-                </p>
+                <div className="sim-vector">
+                  <b>Two retrieval paths in the real app</b>
+                  <span>
+                    BM25 ranks English keyword matches by term frequency, document frequency, and
+                    passage length. pgvector ranks embeddings by cosine similarity.
+                  </span>
+                  <small>
+                    Simulation result: {results.length} MiniSearch lexical matches for “{question}”.
+                    No BM25 or vector query runs here.
+                  </small>
+                </div>
               )}
               {view === 7 && stage >= 7 && (
-                <p>
-                  {results.length
-                    ? results
-                        .map((result, i) => `#${i + 1}: ${result.id} (${result.score.toFixed(2)})`)
-                        .join(' · ')
-                    : 'No accessible passages to rank.'}
-                </p>
+                <div className="sim-vector">
+                  <b>Fusion → local cross-encoder → evidence</b>
+                  <span>
+                    Reciprocal-rank fusion merges BM25 and vector rankings. A local quantized
+                    cross-encoder reranks up to 10 authorized candidates; rank fusion is the
+                    fallback.
+                  </span>
+                  <small>
+                    This simulation does not run fusion or the model. MiniSearch order:{' '}
+                    {results.length
+                      ? results
+                          .map(
+                            (result, i) => `#${i + 1}: ${result.id} (${result.score.toFixed(2)})`,
+                          )
+                          .join(' · ')
+                      : 'No accessible passages.'}
+                  </small>
+                </div>
               )}
             </div>
             <div className="sim-graph-head">
@@ -355,9 +342,9 @@ export function SimulationStudio() {
             <div className="sim-database">
               <h3>Ingestion &amp; search index</h3>
               <p>
-                Real pipeline: document text → overlapping chunks → Ollama embeddings → pgvector
-                HNSW index. At query time, pgvector compares permitted vectors using cosine
-                distance.
+                Real pipeline: text → chunks → Ollama embeddings → pgvector HNSW index and a
+                PostgreSQL full-text index. At query time, pgvector cosine search and BM25 keyword
+                ranking return only permitted current-version passages.
               </p>
               {stage >= 4 ? (
                 <>
@@ -408,9 +395,9 @@ export function SimulationStudio() {
                 <>
                   <h4>Retrieved chunks · lexical scores</h4>
                   <p>
-                    MiniSearch ranks the permitted sample text. The real application embeds the
-                    question and searches pgvector, then merges and sorts candidates by similarity;
-                    no separate reranker model is configured.
+                    MiniSearch ranks the permitted sample text in this walkthrough. The real
+                    application fuses BM25 and vector rankings, then optionally uses a local
+                    cross-encoder.
                   </p>
                   {results.length ? (
                     results.map((hit, index) => (

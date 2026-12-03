@@ -7,6 +7,7 @@ import { Streamdown } from 'streamdown';
 import type { ChatResponse } from '@/types';
 import { formatDocumentDateTime } from '@/helpers/format-document-date';
 import { readChatStream } from '@/lib/rag/chat-stream';
+import { citationWarning } from '@/lib/rag/citations';
 
 type Turn = {
   id: string;
@@ -14,6 +15,7 @@ type Turn = {
   response?: ChatResponse;
   error?: string;
   complete?: boolean;
+  ranking?: 'applied' | 'disabled' | 'fallback' | 'not-needed';
 };
 
 export function AssistantChat({ signedIn }: { signedIn: boolean }) {
@@ -74,7 +76,11 @@ export function AssistantChat({ signedIn }: { signedIn: boolean }) {
             if (turn.id !== id) return turn;
             const current = turn.response || { answer: '', sources: [] };
             if (event.type === 'sources')
-              return { ...turn, response: { ...current, sources: event.sources } };
+              return {
+                ...turn,
+                ranking: event.ranking,
+                response: { ...current, sources: event.sources },
+              };
             if (event.type === 'delta')
               return { ...turn, response: { ...current, answer: current.answer + event.text } };
             if (event.type === 'done') return { ...turn, complete: true };
@@ -167,10 +173,21 @@ export function AssistantChat({ signedIn }: { signedIn: boolean }) {
                         {turn.error}
                       </p>
                     )}
+                    {turn.ranking === 'fallback' && (
+                      <p className="citation-warning" role="status">
+                        Local reranking was unavailable. Results use hybrid rank fusion.
+                      </p>
+                    )}
+                    {turn.complete &&
+                      citationWarning(turn.response.answer, turn.response.sources.length) && (
+                        <p className="citation-warning" role="status">
+                          {citationWarning(turn.response.answer, turn.response.sources.length)}
+                        </p>
+                      )}
                     {turn.response.sources.length > 0 && (
                       <details className="assistant-sources">
                         <summary>
-                          {turn.response.sources.length} source
+                          {turn.response.sources.length} retrieved passage
                           {turn.response.sources.length === 1 ? '' : 's'}
                         </summary>
                         {turn.response.sources.map((source, index) => (

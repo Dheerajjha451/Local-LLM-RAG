@@ -60,6 +60,10 @@ export function ArchitectureGuide() {
             <dd>384 dimensions</dd>
             <dt>Answer model</dt>
             <dd>qwen2.5:1.5b · ~1.54 billion parameters</dd>
+            <dt>Local reranker</dt>
+            <dd>MiniLM cross-encoder · quantized, optional</dd>
+            <dt>Search</dt>
+            <dd>BM25 + semantic search + rank fusion</dd>
             <dt>Vector search</dt>
             <dd>pgvector cosine + HNSW</dd>
             <dt>Access control</dt>
@@ -69,8 +73,8 @@ export function ArchitectureGuide() {
           </dl>
           <div className="guide-note">
             <CheckCircle2 size={17} />
-            Model calls stay on the configured Ollama host. The browser never receives a
-            service-role key.
+            Ollama processes embeddings and answers. The cross-encoder runs locally after its model
+            weights are downloaded. The browser never receives a service-role key.
           </div>
         </aside>
       </div>
@@ -86,9 +90,9 @@ export function ArchitectureGuide() {
         <article>
           <h2>Citations</h2>
           <p>
-            The answer panel lists the exact retrieved source excerpt along with document ID, chunk
-            ID, and similarity. Treat the model text as a summary and use the citations to verify
-            it.
+            The answer panel lists retrieved excerpts, document and chunk IDs, versions, and
+            indexing times. Citation-number checks cannot verify whether a passage supports a claim;
+            review the evidence.
           </p>
         </article>
         <article>

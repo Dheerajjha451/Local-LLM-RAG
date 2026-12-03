@@ -58,3 +58,36 @@ export const stages = [
       'A question is embedded and matched against accessible chunks. Qwen receives matching passages and generates an answer with source references.',
   },
 ];
+
+export const pipelineDetails = [
+  ['Upload', 'The application checks the file and computes a hash for idempotency.'],
+  ['Extract', 'A parser extracts text from the source. This sample already contains text.'],
+  [
+    'Chunk',
+    'The application splits text into overlapping passages, up to 420 characters with approximately 15% overlap.',
+  ],
+  [
+    'Embed',
+    'Ollama all-minilm converts each passage to a 384-dimensional embedding. pgvector stores and searches vectors; it does not generate them.',
+  ],
+  [
+    'Store',
+    'Each passage is associated with its document ID and an embedding in a Postgres vector(384) column. A pgvector HNSW index supports cosine search.',
+  ],
+  [
+    'Access control',
+    'Supabase Auth and row-level security restrict retrieval to the owner or a user with an explicit document grant.',
+  ],
+  [
+    'Retrieve',
+    'The real app embeds the question and searches accessible chunks using pgvector cosine distance. This walkthrough uses browser-side lexical search.',
+  ],
+  [
+    'Rank',
+    'The app fuses BM25 and vector rankings, then optionally reranks authorized passages with a local cross-encoder. This simulation ranks only lexical matches.',
+  ],
+  [
+    'Answer',
+    'Qwen receives the question and retrieved passages. Here the preview quotes a matching passage; it is not an AI-generated response.',
+  ],
+];

@@ -2,6 +2,9 @@ import { serverClient } from '@/lib/supabase/server';
 import { embed, streamAnswer, resolveQuestion } from '@/lib/rag/models';
 import { chatRequestSchema } from '@/lib/rag/conversation';
 import { errorResponse } from '@/lib/errors';
+import { revalidateEvidence } from '@/lib/rag/evidence';
+import { rerankSources } from '@/lib/rag/rerank';
+import { fuseSources } from '@/lib/rag/rank';
 import { chatStreamResponse } from '@/lib/rag/chat-stream-response';
 import type { Source } from '@/types';
 import { conversationalReply } from '@/lib/rag/intent';
@@ -31,29 +34,31 @@ export async function POST(request: Request) {
       );
 
     const resolved = await resolveQuestion(question, previousQuestions, previousAnswer);
-    async function search(query: string) {
+    async function search(query: string): Promise<Source[][]> {
       const vector = await embed(query);
-      const { data, error } = await db.rpc('match_chunks', {
-        query_embedding: JSON.stringify(vector),
-        match_count: 5,
-        min_similarity: 0.2,
-      });
-      if (error) throw error;
-      return data || [];
+      const queryEmbedding = JSON.stringify(vector);
+      const [semantic, bm25] = await Promise.all([
+        db.rpc('match_chunks', {
+          query_embedding: queryEmbedding,
+          match_count: 10,
+          min_similarity: 0.2,
+        }),
+        db.rpc('search_chunks_lexical', {
+          query_embedding: queryEmbedding,
+          search_text: query,
+          match_count: 10,
+        }),
+      ]);
+      if (semantic.error) throw semantic.error;
+      if (bm25.error) throw bm25.error;
+      return [semantic.data || [], bm25.data || []];
     }
+    // Rewritten and original queries can retrieve different evidence; fuse their rankings.
     const searches = await Promise.all([
       search(resolved),
       ...(resolved !== question ? [search(question)] : []),
     ]);
-    const uniqueSources = new Map<string, Source>();
-    for (const source of searches.flat()) {
-      const existing = uniqueSources.get(source.id);
-      if (!existing || source.similarity > existing.similarity)
-        uniqueSources.set(source.id, source);
-    }
-    let sources = [...uniqueSources.values()]
-      .sort((a, b) => b.similarity - a.similarity)
-      .slice(0, 5);
+    let sources = fuseSources(searches.flat(), 10);
     // If a short pronoun-based follow-up has no matches, the preceding question
     // can recover the same sources. It is only a search hint, never evidence.
     if (
@@ -61,7 +66,7 @@ export async function POST(request: Request) {
       /\b(he|him|his|she|her|they|them|their|it|its)\b/i.test(question) &&
       previousQuestions.length
     ) {
-      sources = await search(previousQuestions[previousQuestions.length - 1]);
+      sources = fuseSources(await search(previousQuestions[previousQuestions.length - 1]), 10);
     }
     if (!sources.length)
       return chatStreamResponse(
@@ -71,6 +76,12 @@ export async function POST(request: Request) {
         },
         request.signal,
       );
+    // Re-read evidence under RLS before either model sees it. A later revocation still cannot
+    // retract text already sent to a model, so this does not eliminate every timing window.
+    await revalidateEvidence(db, sources);
+    const reranked = await rerankSources(resolved, sources, request.signal);
+    sources = reranked.sources;
+    await revalidateEvidence(db, sources);
     const context = sources
       .map(
         (source: Source, index: number) =>
@@ -81,6 +92,7 @@ export async function POST(request: Request) {
       sources,
       (signal) => streamAnswer(resolved, context, signal),
       request.signal,
+      reranked.status,
     );
   } catch (error) {
     return errorResponse(error);

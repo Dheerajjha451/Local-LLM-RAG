@@ -23,12 +23,12 @@ export const stages = [
     icon: Search,
     name: '4. Retrieve',
     detail:
-      'The question is embedded with the same model. pgvector HNSW cosine search selects up to five accessible passages.',
+      'The question is embedded with the same model. Vector and BM25 searches retrieve accessible passages; rank fusion and a local cross-encoder select up to five.',
   },
   {
     icon: Sparkles,
     name: '5. Answer',
     detail:
-      'Qwen 2.5 1.5B receives only the retrieved passages and question. The UI displays each source, document ID, chunk ID, and match score.',
+      'Qwen 2.5 1.5B receives only the retrieved passages and question. The UI displays retrieved excerpts, document and chunk IDs, version, and indexing time.',
   },
 ];

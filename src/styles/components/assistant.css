@@ -178,3 +178,11 @@
   white-space: nowrap;
   border: 0;
 }
+.citation-warning {
+  color: #85511b;
+  background: #fff5e4;
+  border-left: 3px solid #be7b29;
+  padding: 10px 12px;
+  margin: 12px 0;
+  font-size: 13px;
+}
