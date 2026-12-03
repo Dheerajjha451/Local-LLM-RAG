@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { serverClient } from '@/lib/supabase/server';
 import { extractText } from '@/lib/rag/extract';
 import { chunkText } from '@/lib/rag/chunk';
+import { sanitizeText } from '@/lib/rag/text';
 import { embedMany } from '@/lib/rag/models';
 import { errorResponse } from '@/lib/errors';
 import { MAX_FILE_BYTES } from '@/constants';
@@ -37,11 +38,13 @@ export async function POST(request: Request) {
     const file = form.get('file');
     if (!(file instanceof File) || !file.size || file.size > MAX_FILE_BYTES)
       return errorResponse(new Error('Choose a file smaller than 10 MB.'), 400);
+    const name = sanitizeText(file.name).trim();
+    if (!name) return errorResponse(new Error('The document needs a valid filename.'), 400);
     const bytes = Buffer.from(await file.arrayBuffer());
     const hash = createHash('sha256').update(bytes).digest('hex');
     let { data: created, error: insertError } = await db
       .from('documents')
-      .insert({ owner_id: user.id, name: file.name, content_hash: hash })
+      .insert({ owner_id: user.id, name, content_hash: hash })
       .select('id')
       .single();
     if (insertError) {
@@ -61,7 +64,7 @@ export async function POST(request: Request) {
           if (deleteError) throw deleteError;
           const retry = await db
             .from('documents')
-            .insert({ owner_id: user.id, name: file.name, content_hash: hash })
+            .insert({ owner_id: user.id, name, content_hash: hash })
             .select('id')
             .single();
           created = retry.data;
@@ -76,7 +79,7 @@ export async function POST(request: Request) {
     }
     if (!created) throw new Error('Could not create the source record.');
     documentId = created.id;
-    const text = await extractText(file);
+    const text = sanitizeText(await extractText(file));
     const chunks = chunkText(text);
     if (!chunks.length) throw new Error('No text could be extracted from this file.');
     const batchSize = 16;
@@ -98,7 +101,7 @@ export async function POST(request: Request) {
       .eq('id', documentId);
     if (error) throw error;
     return NextResponse.json({
-      document: { id: documentId, name: file.name, status: 'ready', chunk_count: chunks.length },
+      document: { id: documentId, name, status: 'ready', chunk_count: chunks.length },
       duplicate: false,
     });
   } catch (e) {

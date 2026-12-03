@@ -1,11 +1,12 @@
 import mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
 import { createWorker } from 'tesseract.js';
+import { decodeText } from '@/lib/rag/text';
 
 export async function extractText(file: File): Promise<string> {
   const bytes = Buffer.from(await file.arrayBuffer());
   const ext = file.name.toLowerCase().split('.').pop();
-  if (['txt', 'md', 'csv', 'json'].includes(ext || '')) return bytes.toString('utf8');
+  if (['txt', 'md', 'csv', 'json'].includes(ext || '')) return decodeText(bytes);
   if (ext === 'pdf') {
     const pdf = (await import('pdf-parse')).default;
     const result = await pdf(bytes);
