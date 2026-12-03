@@ -73,8 +73,8 @@ export async function POST(request: Request) {
       );
     const context = sources
       .map(
-        (source: { name: string; content: string }, index: number) =>
-          `[${index + 1}] ${source.name}\n${source.content}`,
+        (source: Source, index: number) =>
+          `[${index + 1}] ${source.name} · version ${source.version} · indexed ${source.updated_at}\n${source.content}`,
       )
       .join('\n\n');
     return chatStreamResponse(

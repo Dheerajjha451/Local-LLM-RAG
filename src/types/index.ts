@@ -5,6 +5,8 @@ export type Document = {
   error: string | null;
   chunk_count: number;
   created_at: string;
+  updated_at: string;
+  current_version: number;
   owner_id: string;
 };
 export type Source = {
@@ -13,5 +15,7 @@ export type Source = {
   name: string;
   content: string;
   similarity: number;
+  version: number;
+  updated_at: string;
 };
 export type ChatResponse = { answer: string; sources: Source[] };

@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Bot, Send, LoaderCircle, RotateCcw } from 'lucide-react';
 import { Streamdown } from 'streamdown';
 import type { ChatResponse } from '@/types';
+import { formatDocumentDateTime } from '@/helpers/format-document-date';
 import { readChatStream } from '@/lib/rag/chat-stream';
 
 type Turn = {
@@ -180,6 +181,9 @@ export function AssistantChat({ signedIn }: { signedIn: boolean }) {
                             <p>{source.content}</p>
                             <small>
                               Document: {source.document_id} · Chunk: {source.id}
+                              <br />
+                              Version {source.version} · Indexed{' '}
+                              {formatDocumentDateTime(source.updated_at)}
                             </small>
                           </article>
                         ))}

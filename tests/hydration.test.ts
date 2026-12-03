@@ -7,7 +7,7 @@ import { JSDOM } from 'jsdom';
 import { AppToaster } from '../src/components/ui/toaster';
 import { DocumentRows } from '../src/components/molecules/document-rows';
 import { RagSandbox } from '../src/components/organisms/rag-sandbox';
-import { formatDocumentDate } from '../src/helpers/format-document-date';
+import { formatDocumentDate, formatDocumentDateTime } from '../src/helpers/format-document-date';
 
 // tsx uses the classic JSX transform for the project's Next.js preserve setting.
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
@@ -18,6 +18,7 @@ test('dates stay stable across server and browser timezones', () => {
     for (const timezone of ['UTC', 'America/Los_Angeles', 'Asia/Kolkata']) {
       process.env.TZ = timezone;
       assert.equal(formatDocumentDate('2026-12-03T00:30:00Z'), '03 Dec 2026');
+      assert.equal(formatDocumentDateTime('2026-12-03T00:30:00Z'), '03 Dec 2026, 00:30 UTC');
     }
     assert.equal(formatDocumentDate('invalid'), 'Unknown date');
   } finally {
@@ -40,12 +41,15 @@ test('toaster, document list and simulation hydrate without mismatches', async (
           error: null,
           chunk_count: 2,
           created_at: '2026-12-03T00:30:00Z',
+          updated_at: '2026-12-03T00:30:00Z',
+          current_version: 1,
           owner_id: 'owner',
         },
       ],
       userId: 'owner',
       onShare: () => {},
       onDelete: () => {},
+      onUpdate: () => {},
     }),
     createElement(RagSandbox),
   );

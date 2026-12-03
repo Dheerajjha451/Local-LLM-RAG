@@ -73,6 +73,8 @@ function Dashboard() {
   const { section, setSection } = useUI();
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
+  const updateFileRef = useRef<HTMLInputElement>(null);
+  const updateTargetRef = useRef<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shareDoc, setShareDoc] = useState<Document | null>(null);
   const [deleteDoc, setDeleteDoc] = useState<Document | null>(null);
@@ -102,9 +104,10 @@ function Dashboard() {
   ];
 
   const upload = useMutation({
-    mutationFn: async (file: File) => {
+    mutationFn: async ({ file, documentId }: { file: File; documentId?: string }) => {
       const form = new FormData();
       form.append('file', file);
+      if (documentId) form.append('documentId', documentId);
       return api('/api/documents', { method: 'POST', body: form });
     },
     onMutate: () => ({ toastId: toast.loading('Adding document…') }),
@@ -112,7 +115,9 @@ function Dashboard() {
       toast.success(
         data.duplicate
           ? `Document already indexed (${data.document?.status}).`
-          : 'Document is ready to search.',
+          : data.updated
+            ? 'New version is ready to search.'
+            : 'Document is ready to search.',
         { id: context.toastId },
       );
       queryClient.invalidateQueries({ queryKey: ['documents'] });
@@ -289,6 +294,11 @@ function Dashboard() {
                     userId={docs.data?.userId}
                     onShare={setShareDoc}
                     onDelete={setDeleteDoc}
+                    updating={upload.isPending}
+                    onUpdate={(document) => {
+                      updateTargetRef.current = document.id;
+                      updateFileRef.current?.click();
+                    }}
                   />
                 ) : (
                   <EmptyDocuments onAdd={addDocument} disabled={!isSigned} />
@@ -327,6 +337,11 @@ function Dashboard() {
                     userId={docs.data?.userId}
                     onShare={setShareDoc}
                     onDelete={setDeleteDoc}
+                    updating={upload.isPending}
+                    onUpdate={(document) => {
+                      updateTargetRef.current = document.id;
+                      updateFileRef.current?.click();
+                    }}
                   />
                 ) : (
                   <EmptyDocuments onAdd={addDocument} disabled={!isSigned} />
@@ -384,7 +399,20 @@ function Dashboard() {
             hidden
             onChange={(event) => {
               const file = event.target.files?.[0];
-              if (file) upload.mutate(file);
+              if (file) upload.mutate({ file });
+              event.target.value = '';
+            }}
+          />
+          <input
+            ref={updateFileRef}
+            type="file"
+            accept={ACCEPTED_FILES}
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              const documentId = updateTargetRef.current;
+              if (file && documentId) upload.mutate({ file, documentId });
+              updateTargetRef.current = null;
               event.target.value = '';
             }}
           />

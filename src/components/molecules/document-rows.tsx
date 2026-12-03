@@ -1,6 +1,6 @@
-import { Check, FileText, LockKeyhole, Trash2 } from 'lucide-react';
+import { Check, FileText, LockKeyhole, Trash2, UploadCloud } from 'lucide-react';
 import { Badge } from '@/components/atoms/badge';
-import { formatDocumentDate } from '@/helpers/format-document-date';
+import { formatDocumentDateTime } from '@/helpers/format-document-date';
 import type { Document } from '@/types';
 
 export function DocumentRows({
@@ -8,11 +8,15 @@ export function DocumentRows({
   userId,
   onShare,
   onDelete,
+  onUpdate,
+  updating = false,
 }: {
   documents: Document[];
   userId?: string;
   onShare: (document: Document) => void;
   onDelete: (document: Document) => void;
+  onUpdate: (document: Document) => void;
+  updating?: boolean;
 }) {
   return (
     <div className="source-list">
@@ -24,7 +28,8 @@ export function DocumentRows({
           <div className="source-name">
             <b>{document.name}</b>
             <small>
-              {document.chunk_count} chunks · {formatDocumentDate(document.created_at)}
+              {document.chunk_count} chunks · v{document.current_version} · Indexed{' '}
+              {formatDocumentDateTime(document.updated_at)}
               {document.owner_id !== userId ? ' · Shared with you' : ''}
             </small>
             {document.error && <small className="error">{document.error}</small>}
@@ -42,6 +47,15 @@ export function DocumentRows({
           </Badge>
           {document.owner_id === userId && (
             <>
+              <button
+                className="icon-button"
+                title="Upload a new version"
+                aria-label={`Upload a new version of ${document.name}`}
+                disabled={updating || document.status !== 'ready'}
+                onClick={() => onUpdate(document)}
+              >
+                <UploadCloud size={16} />
+              </button>
               <button
                 className="icon-button"
                 title="Manage access"

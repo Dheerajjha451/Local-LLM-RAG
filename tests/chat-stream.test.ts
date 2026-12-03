@@ -9,6 +9,8 @@ const source = {
   name: 'Notes',
   content: 'Source text',
   similarity: 0.8,
+  version: 1,
+  updated_at: '2026-12-03T00:30:00Z',
 };
 
 test('streams sources and deltas before generation completes', async () => {

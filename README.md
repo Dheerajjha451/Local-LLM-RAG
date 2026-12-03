@@ -46,7 +46,7 @@ Ollama creates embeddings; pgvector stores and compares them. The retrieval func
    npm ci
    ```
 
-2. In Supabase, run [the initial migration](supabase/migrations/001_initial.sql) in the SQL editor. It creates tables, extensions, RLS policies, and the retrieval function. Run it once against a new project; inspect it before applying it to an existing database.
+2. In Supabase, run [the initial migration](supabase/migrations/001_initial.sql) followed by [the document version migration](supabase/migrations/003_document_versions.sql) in the SQL editor. They create tables, extensions, RLS policies, version tracking, and the retrieval function. Run it once against a new project; inspect it before applying it to an existing database.
 3. Configure Supabase Auth. Enable email/password sign-in. If email confirmation is enabled, set the Site URL and allow `http://localhost:3000/auth/callback` as a redirect URL for local development. Add the equivalent URL for your deployment.
 4. Copy the sample configuration and fill in your Supabase project URL and anon/publishable key:
 
@@ -72,7 +72,7 @@ Ollama creates embeddings; pgvector stores and compares them. The retrieval func
 
    If port 11434 is already in use, check whether Ollama is already running instead of starting another instance.
 
-6. Open [localhost:3000](http://localhost:3000), create an account at `/sign-up`, sign in, and open `/app`. Upload a document, wait for its status to become **ready**, and ask a question. An owner can grant another existing Supabase user access by user UUID.
+6. Open [localhost:3000](http://localhost:3000), create an account at `/sign-up`, sign in, and open `/app`. Upload a document, wait for its status to become **ready**, and ask a question. Use the update icon on an owned document to upload a new version; the previous version stays searchable until the update completes. An owner can grant another existing Supabase user access by user UUID.
 
 The original upload is not retained. Extracted text, metadata, and vectors are stored in Supabase. Local inference runs on the configured Ollama host, which must be reachable from the application server; a remote host receives the text sent to it.
 
@@ -92,7 +92,7 @@ Changing embedding models requires a compatible 384-dimensional model and reinde
 
 Text, Markdown, CSV, JSON, DOCX, text-based PDFs, XLS/XLSX, and PNG/JPEG/WEBP images are supported. Spreadsheet sheets are converted to labeled CSV text; images use English OCR. Scanned PDFs require OCR before upload. Image meaning, audio, video, and arbitrary file formats are not supported. Tables are extracted as text rather than preserved as structured relational data.
 
-Uploads are limited to 10 MB and are processed synchronously. Chunks and embeddings are batched, but large files or OCR can exceed server timeouts. Duplicate content for the same owner returns the existing document; a failed upload can be retried. If an interrupted upload remains in `processing`, delete it and upload it again.
+Uploads are limited to 10 MB and are processed synchronously. Chunks and embeddings are batched, but large files or OCR can exceed server timeouts. Duplicate content for the same owner returns the existing document; a failed upload can be retried. If an interrupted initial upload remains in `processing`, delete it and upload it again. An interrupted version update can leave a pending version that requires administrative cleanup before retrying; the last published version remains searchable.
 
 ### Simulation
 
@@ -100,6 +100,7 @@ Uploads are limited to 10 MB and are processed synchronously. Chunks and embeddi
 
 ### Limitations and security
 
+- Indexing timestamps are upload times, not dates when facts became true. Version numbers apply to explicit updates of one document; independently uploaded files are not automatically linked. The assistant is instructed to prefer newer retrieved evidence when facts conflict, but semantic search or the model may miss or misinterpret newer information.
 - A grounded answer can still be wrong, omit relevant details, or cite incorrectly. Check the displayed passages; source cards are retrieved context, not guaranteed verification of every claim.
 - Documents are private to owners unless granted to an existing user by UUID. The preliminary [workspace migration](supabase/migrations/002_workspace_foundation.sql) does **not** implement complete tenant isolation, invitations, or analytics; it is not required for the current application.
 - Add a durable ingestion queue, rate limits, file scanning, OCR resource controls, monitoring, prompt-injection defenses, and a security review before a production deployment.

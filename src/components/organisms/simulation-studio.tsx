@@ -17,7 +17,7 @@ const details = [
   ['Extract', 'A parser extracts text from the source. This sample already contains text.'],
   [
     'Chunk',
-    'The application splits text into overlapping passages, up to 420 characters with 64 characters overlap.',
+    'The application splits text into overlapping passages, up to 420 characters with approximately 15% overlap.',
   ],
   [
     'Embed',

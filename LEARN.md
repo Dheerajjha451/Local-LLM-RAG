@@ -4,7 +4,7 @@ This guide walks through the implementation in the order a document moves throug
 
 ## 1. Set up the application
 
-Start with [the README setup](README.md#getting-started): install Node dependencies, create a Supabase project, apply `supabase/migrations/001_initial.sql`, configure `.env.local`, install Ollama, and pull `all-minilm` and `qwen2.5:1.5b`.
+Start with [the README setup](README.md#getting-started): install Node dependencies, create a Supabase project, apply `supabase/migrations/001_initial.sql` and `supabase/migrations/003_document_versions.sql`, configure `.env.local`, install Ollama, and pull `all-minilm` and `qwen2.5:1.5b`.
 
 The application uses the Next.js App Router. `src/app` contains pages and API route handlers. Shared UI is organized into `src/components/atoms`, `molecules`, `organisms`, and `ui`; styles are grouped under `src/styles`. Zustand stores the selected dashboard section and TanStack Query manages document requests and mutations.
 
@@ -32,7 +32,7 @@ RLS policies allow owners to manage their documents and grant access. Recipients
 
 **Try it:** In a test project, use two accounts. Confirm the second cannot see the first account's document until the owner grants that user's UUID, then confirm access disappears after revocation. Do not use a service-role client to test user-level permissions.
 
-`002_workspace_foundation.sql` is unfinished groundwork. It does not add working invitations, analytics, or complete tenant isolation. The current application uses the first migration.
+`003_document_versions.sql` adds versioned chunks, indexing timestamps, and transactional publication. It preserves document IDs and grants while an update is processed. Search returns only the current published version; older chunks remain in the database until the document is deleted. `002_workspace_foundation.sql` is unfinished groundwork. It does not add working invitations, analytics, or complete tenant isolation. The current application uses the first migration.
 
 ## 4. Ingest a document
 
@@ -46,7 +46,7 @@ Extraction has limits: scanned PDFs need separate OCR, spreadsheet cells lose th
 
 ## 5. Chunk and embed
 
-`src/lib/rag/chunk.ts` splits extracted text into passages, targeting 420 characters with 64 characters of overlap. It prefers nearby paragraph or sentence boundaries and guarantees forward progress. The overlap retains some context when a fact crosses a boundary.
+`src/lib/rag/chunk.ts` splits extracted text into passages, targeting at most 420 characters with approximately 15% overlap based on the actual previous chunk length. It prefers nearby paragraph or sentence boundaries and guarantees forward progress. The overlap retains some context when a fact crosses a boundary.
 
 `src/lib/rag/models.ts` calls Ollama's embedding API with batches of input text and validates that every returned embedding has 384 finite dimensions. The upload route writes embeddings and chunks in batches of 16. The default `all-minilm` model is small enough to run locally, but its short context window motivates conservative chunk sizes.
 
@@ -64,7 +64,7 @@ The server embeds the rewritten and, when different, original question. It calls
 
 `answer` in `src/lib/rag/models.ts` gives Qwen the question, numbered excerpts, and instructions to answer from those excerpts, cite sources, and treat source text as untrusted. `src/components/organisms/assistant-chat.tsx` receives newline-delimited source and answer events, renders the answer incrementally as Markdown, and presents the retrieved sources with document and chunk IDs. If generation is interrupted, partial text remains visible with an error and is excluded from follow-up history. Retrieval and question rewriting happen before answer streaming begins.
 
-The model can still hallucinate or cite incorrectly; source cards represent retrieved passages and are not a guarantee that each claim is supported. Conversations currently remain in the browser session rather than a persistent conversation store.
+Citations include the version and indexing timestamp. When retrieved sources conflict, the prompt asks the model to prefer the newer indexed source; it can still miss newer evidence or misinterpret a conflict. Indexing dates do not establish when underlying facts became true. The model can still hallucinate or cite incorrectly; source cards represent retrieved passages and are not a guarantee that each claim is supported. Conversations currently remain in the browser session rather than a persistent conversation store.
 
 **Try it:** Compare a generated statement with its cited passage, then ask for something absent from the document. Observe whether the assistant acknowledges that the information is missing.
 
