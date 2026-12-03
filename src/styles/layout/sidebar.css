@@ -1,0 +1,54 @@
+.app-shell .sidebar .workspace-select,
+.app-shell .sidebar .profile {
+  min-width: 0;
+  width: 100%;
+}
+
+.app-shell .sidebar .workspace-icon,
+.app-shell .sidebar .profile .avatar {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+}
+
+.app-shell .sidebar .workspace-select > div:nth-child(2),
+.app-shell .sidebar .profile > div:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.app-shell .sidebar .workspace-select b,
+.app-shell .sidebar .profile b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-shell .sidebar .profile .icon-button {
+  flex: 0 0 auto;
+}
+
+.app-shell .sidebar {
+  scrollbar-width: none;
+}
+
+.app-shell .sidebar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 701px) {
+  .app-shell .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 700px) {
+  .app-shell .sidebar.mobile-open .sidebar-bottom {
+    width: 100%;
+  }
+}

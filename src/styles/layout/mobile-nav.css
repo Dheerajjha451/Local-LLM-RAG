@@ -1,0 +1,51 @@
+.mobile-menu-button {
+  display: none;
+}
+@media (max-width: 700px) {
+  .mobile-menu-button {
+    display: inline-grid;
+    position: relative;
+    z-index: 31;
+  }
+  .app-shell .sidebar {
+    display: none;
+  }
+  .app-shell .sidebar.mobile-open {
+    display: flex;
+    position: fixed;
+    z-index: 30;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(300px, 85vw);
+    height: 100vh;
+    background: white;
+    box-shadow: 0 0 0 100vmax #1117;
+    padding: 24px;
+    overflow-y: auto;
+  }
+  .app-shell .sidebar.mobile-open nav {
+    display: grid;
+    margin-top: 24px;
+  }
+  .app-shell .sidebar.mobile-open .workspace-select,
+  .app-shell .sidebar.mobile-open .sidebar-bottom {
+    display: flex;
+  }
+  .app-shell .sidebar.mobile-open .sidebar-bottom {
+    margin-top: auto;
+  }
+  .app-shell .topbar {
+    justify-content: flex-start;
+    gap: 14px;
+  }
+  .app-shell .top-actions {
+    margin-left: auto;
+  }
+  .app-shell .source-name {
+    overflow: hidden;
+  }
+  .app-shell .source-row {
+    flex-wrap: wrap;
+  }
+}

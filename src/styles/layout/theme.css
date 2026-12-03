@@ -1,0 +1,246 @@
+:root {
+  --ink: #1b2c37;
+  --muted: #617582;
+  --line: #e0eaeb;
+  --purple: #187c78;
+  --lavender: #e3f2ed;
+  --bg: #f3f7f6;
+}
+.editorial {
+  background: #f6faf8;
+  color: #1b3033;
+}
+.editorial p {
+  color: #5d716f;
+}
+.editorial .ed-kicker,
+.editorial .ed-hero h1 em {
+  color: #187c78;
+}
+.editorial .accent {
+  background: #187c78;
+}
+.editorial .accent:hover {
+  background: #12625f;
+}
+.editorial .dark {
+  background: #1b3033;
+}
+.ed-features,
+.ed-models {
+  background: #e7f1ed;
+}
+.ed-feature-art {
+  background: #d9eae2;
+}
+.ed-art-card {
+  color: #187c78;
+  border-color: #c9dad3;
+  box-shadow: 14px 18px 0 #b5d4c6;
+}
+.ed-art-card i {
+  background: #aac5b9;
+}
+.ed-stage {
+  background: #dcefe6;
+  color: #187c78;
+  box-shadow: 9px 9px 0 #b4d6c6;
+}
+.ed-stages article:not(:last-child):after {
+  background: #6ba89e;
+}
+.ed-cards article,
+.ed-model-cards article {
+  border-color: #cbded5;
+}
+.ed-hero-image {
+  background: #e5efea;
+}
+.ed-captions span:nth-child(2) {
+  color: #187c78;
+}
+.ed-cta {
+  background: #d4ebe1;
+}
+.ed-footer {
+  border-color: #d3e3db;
+}
+.sandbox {
+  background: #f3f8f6;
+}
+.sandbox a,
+.sandbox-example,
+.sandbox-progress,
+.sandbox-intro span {
+  color: #187c78;
+}
+.sandbox-layout aside button.selected {
+  background: #e1f2ec;
+  color: #176d68;
+}
+.sandbox-controls button:last-child {
+  background: #187c78;
+  border-color: #187c78;
+}
+.flow-node.current {
+  border-color: #187c78;
+  background: #e1f3e9;
+  box-shadow: 5px 7px 0 #9bcab7;
+}
+.flow-node span,
+.flow-node:not(:last-child):after {
+  color: #187c78;
+}
+.dropzone {
+  background: #f4faf7;
+  border-color: #a4cfc0;
+  color: #285d50;
+}
+.dialog-icon {
+  background: #e3f2ed;
+  color: #187c78;
+}
+.dialog-danger {
+  background: #fff0f1;
+  color: #c65e6d;
+}
+.architecture-guide .landing-kicker {
+  color: #187c78;
+}
+.map-node svg,
+.stage-list article > div {
+  color: #187c78;
+}
+.stage-list article > div {
+  background: #e3f3ee;
+}
+.model-card {
+  background: #193d3b;
+}
+.guide-note {
+  color: #c3ead8;
+}
+body {
+  background: #f3f7f6;
+  color: #1b2c37;
+}
+.sidebar,
+.topbar,
+.panel,
+.stat-card,
+.pipeline {
+  border-color: #dfe9e8;
+}
+.brand-mark,
+.button-primary {
+  background: #187c78;
+}
+.brand b span,
+.text-link,
+.setting-card > svg {
+  color: #187c78;
+}
+.nav-item.active {
+  background: #e2f2ed;
+  color: #136d69;
+}
+.button-primary:hover {
+  background: #12625f;
+}
+.button-secondary {
+  color: #176e6a;
+  border-color: #ccdedb;
+}
+.button-secondary:hover,
+.icon-button:hover {
+  background: #eef8f5;
+  color: #136d69;
+}
+.workspace-icon,
+.file-icon,
+.sparkle-icon,
+.empty-icon {
+  background: #e3f3ee;
+  color: #187c78;
+}
+.avatar {
+  background: #e7c8ac;
+  color: #654432;
+}
+.count {
+  background: #e3f3ee;
+  color: #187c78;
+}
+.auth-panel {
+  background: #edf7f3;
+  border-color: #d5eae2;
+}
+.badge-success {
+  background: #e2f5eb;
+  color: #287a56;
+}
+.source-row {
+  border-color: #e6efed;
+}
+.search {
+  border-color: #dbe7e5;
+}
+.question-box,
+.citation {
+  border-color: #dbe7e5;
+}
+.nav-item,
+.button,
+.icon-button,
+.stat-card,
+.ed-button,
+.ed-cards article,
+.ed-stage {
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.25s ease,
+    transform 0.25s ease;
+}
+.ed-cards article:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 30px #24252210;
+}
+.ed-stage:hover {
+  transform: translateY(-5px) rotate(-5deg) skewY(-4deg);
+}
+.ed-hero-grid {
+  animation: landing-enter 0.65s ease-out both;
+}
+.ed-hero-image {
+  animation: landing-enter 0.8s 0.1s ease-out both;
+}
+@keyframes landing-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ed-hero-grid,
+  .ed-hero-image {
+    animation: none;
+  }
+  .nav-item,
+  .button,
+  .icon-button,
+  .stat-card,
+  .ed-button,
+  .ed-cards article,
+  .ed-stage {
+    transition: none;
+  }
+  .ed-cards article:hover,
+  .ed-stage:hover {
+    transform: none;
+  }
+}

@@ -1,0 +1,89 @@
+.app-shell .main.chat-layout {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.app-shell .chat-layout .topbar {
+  flex: 0 0 70px;
+}
+.app-shell .chat-navigation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.app-shell .chat-nav-title {
+  min-width: 0;
+}
+.app-shell .chat-nav-title h1 {
+  font-size: 17px;
+  line-height: 1.25;
+  letter-spacing: -0.3px;
+}
+.app-shell .chat-nav-title p {
+  font-size: 12px;
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-shell .chat-navigation-header .icon-button {
+  flex: 0 0 auto;
+}
+.app-shell .chat-layout .top-actions {
+  margin-left: 20px;
+}
+.app-shell .chat-layout .content {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 20px;
+}
+.app-shell .chat-layout .assistant-chat {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.app-shell .chat-layout .assistant-conversation {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  scrollbar-width: none;
+}
+.app-shell .chat-layout .assistant-conversation::-webkit-scrollbar {
+  display: none;
+}
+.app-shell .chat-layout .assistant-header,
+.app-shell .chat-layout .assistant-composer,
+.app-shell .chat-layout .assistant-footnote {
+  flex: 0 0 auto;
+}
+.app-shell .chat-layout .assistant-composer textarea {
+  max-height: 25vh;
+}
+@media (max-width: 700px) {
+  .app-shell .chat-layout .topbar {
+    flex-basis: 55px;
+  }
+  .app-shell .chat-nav-title h1 {
+    font-size: 15px;
+  }
+  .app-shell .chat-nav-title p {
+    font-size: 10px;
+  }
+  .app-shell .chat-layout .top-actions {
+    margin-left: 0;
+    gap: 8px;
+  }
+  .app-shell .chat-layout .content {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}

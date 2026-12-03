@@ -1,0 +1,63 @@
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #20243b80;
+}
+.dialog-content {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 21;
+  width: min(430px, calc(100vw - 40px));
+  transform: translate(-50%, -50%);
+  background: #fff;
+  border-radius: 12px;
+  padding: 28px;
+  box-shadow: 0 25px 60px #1b1c3c33;
+  outline: none;
+}
+.dialog-icon {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  background: #f1efff;
+  color: #7567dd;
+  border-radius: 12px;
+}
+.dialog-danger {
+  background: #fff0f1;
+  color: #c65e6d;
+}
+.dialog-title {
+  display: block;
+  font-size: 19px;
+  margin-top: 18px;
+}
+.dialog-description {
+  display: block;
+  font-size: 13px;
+  margin-top: 9px;
+}
+.dialog-description b {
+  color: #3e4758;
+  overflow-wrap: anywhere;
+}
+.dialog-button {
+  width: 100%;
+  margin-top: 24px;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+.button-danger {
+  background: #c94e5f;
+  color: #fff;
+}
+.button-danger:hover {
+  background: #b84052;
+}

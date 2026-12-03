@@ -1,0 +1,16 @@
+node_modules/
+.next/
+out/
+dist/
+coverage/
+package-lock.json
+next-env.d.ts
+*.tsbuildinfo
+.env*
+.agents/
+.codex/
+.aws/
+public/
+*.traineddata
+
+.next-build/

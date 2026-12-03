@@ -1,0 +1,191 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Bot, Send, LoaderCircle, RotateCcw } from 'lucide-react';
+import { Streamdown } from 'streamdown';
+import type { ChatResponse } from '@/types';
+
+type Turn = { id: string; question: string; response?: ChatResponse; error?: string };
+
+export function AssistantChat({ signedIn }: { signedIn: boolean }) {
+  const [question, setQuestion] = useState('');
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [pending, setPending] = useState(false);
+  const [headerTarget, setHeaderTarget] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setHeaderTarget(document.getElementById('chat-navigation-header'));
+  }, []);
+  const conversationRef = useRef<HTMLDivElement>(null);
+  const followLatest = useRef(true);
+  useEffect(() => {
+    const container = conversationRef.current;
+    if (container && followLatest.current) container.scrollTop = container.scrollHeight;
+  }, [turns]);
+  function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    if (signedIn && !pending && question.trim()) event.currentTarget.form?.requestSubmit();
+  }
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const text = question.trim();
+    if (!text || pending) return;
+    const id = crypto.randomUUID();
+    followLatest.current = true;
+    setTurns((previous) => [...previous, { id, question: text }]);
+    setQuestion('');
+    setPending(true);
+    try {
+      const previousQuestions = turns
+        .filter((turn) => turn.response)
+        .slice(-4)
+        .map((turn) => turn.question);
+      const previousSourcedTurn = [...turns]
+        .reverse()
+        .find((turn) => turn.response?.sources.length);
+      const previousAnswer = previousSourcedTurn?.response?.answer.slice(0, 1500);
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: text, previousQuestions, previousAnswer }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'Could not get an answer.');
+      setTurns((previous) =>
+        previous.map((turn) => (turn.id === id ? { ...turn, response: body } : turn)),
+      );
+    } catch (error) {
+      setTurns((previous) =>
+        previous.map((turn) =>
+          turn.id === id
+            ? {
+                ...turn,
+                error: error instanceof Error ? error.message : 'Could not get an answer.',
+              }
+            : turn,
+        ),
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <section className="assistant-chat">
+      {headerTarget &&
+        createPortal(
+          <>
+            <div className="chat-nav-title">
+              <h1>Ask your documents</h1>
+              <p>Answers are based on documents you can access.</p>
+            </div>
+            <button
+              className="icon-button"
+              title="Clear conversation"
+              aria-label="Clear conversation"
+              disabled={pending || !turns.length}
+              onClick={() => setTurns([])}
+            >
+              <RotateCcw size={18} />
+            </button>
+          </>,
+          headerTarget,
+        )}
+      <div
+        ref={conversationRef}
+        className="assistant-conversation"
+        role="log"
+        aria-label="Conversation"
+        aria-live="polite"
+        tabIndex={0}
+        onScroll={(event) => {
+          const element = event.currentTarget;
+          followLatest.current =
+            element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+        }}
+      >
+        {turns.length === 0 && (
+          <div className="assistant-empty">
+            <div className="assistant-avatar">
+              <Bot size={25} />
+            </div>
+            <h2>What would you like to know?</h2>
+            <p>Ask a question about your documents. Sources appear with each answer.</p>
+          </div>
+        )}
+        {turns.map((turn) => (
+          <div className="assistant-turn" key={turn.id}>
+            <div className="user-message">{turn.question}</div>
+            <div className="assistant-message">
+              <div className="assistant-avatar">
+                <Bot size={18} />
+              </div>
+              <div className="assistant-message-body">
+                {turn.response ? (
+                  <>
+                    <div className="markdown">
+                      <Streamdown mode="static">{turn.response.answer}</Streamdown>
+                    </div>
+                    {turn.response.sources.length > 0 && (
+                      <details className="assistant-sources">
+                        <summary>
+                          {turn.response.sources.length} source
+                          {turn.response.sources.length === 1 ? '' : 's'}
+                        </summary>
+                        {turn.response.sources.map((source, index) => (
+                          <article key={source.id}>
+                            <b>
+                              [{index + 1}] {source.name}
+                            </b>
+                            <p>{source.content}</p>
+                            <small>
+                              Document: {source.document_id} · Chunk: {source.id}
+                            </small>
+                          </article>
+                        ))}
+                      </details>
+                    )}
+                  </>
+                ) : turn.error ? (
+                  <p className="error" role="alert">
+                    {turn.error}
+                  </p>
+                ) : (
+                  <p>
+                    <LoaderCircle size={16} className="spin" /> Looking through your documents…
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <form className="assistant-composer" onSubmit={submit}>
+        <label className="sr-only" htmlFor="assistant-question">
+          Your question
+        </label>
+        <textarea
+          id="assistant-question"
+          placeholder={
+            signedIn ? 'Ask a question about your documents…' : 'Sign in to ask a question'
+          }
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={handleKeyDown}
+          disabled={!signedIn || pending}
+          maxLength={2000}
+        />
+        <div>
+          <small>Enter to send · Shift+Enter for a new line</small>
+          <button
+            type="submit"
+            aria-label="Send question"
+            disabled={!signedIn || pending || !question.trim()}
+          >
+            {pending ? <LoaderCircle size={18} className="spin" /> : <Send size={18} />}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
