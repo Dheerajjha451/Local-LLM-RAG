@@ -1,19 +1,10 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
 import { TOPIC_LABELS, type QuestionTopic } from '@/lib/rag/topic';
-
-type Analytics = {
-  langsmithConfigured: boolean;
-  questions: {
-    topic: QuestionTopic;
-    outcome: 'retrieved' | 'no_evidence' | 'conversational';
-    total: number;
-  }[];
-  documents: { topic: QuestionTopic; total: number }[];
-};
+import type { WorkspaceAnalyticsData } from '@/types/workspace';
 
 export function WorkspaceAnalytics({ workspaceId }: { workspaceId: string }) {
-  const analytics = useQuery<Analytics>({
+  const analytics = useQuery<WorkspaceAnalyticsData>({
     queryKey: ['workspace-analytics', workspaceId],
     queryFn: async () => {
       const response = await fetch(

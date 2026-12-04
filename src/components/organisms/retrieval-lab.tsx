@@ -1,8 +1,10 @@
 'use client';
+
+import type { LabDocument } from '@/types/simulation';
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { examples } from '@/constants/simulation';
-import { documentChunks, searchSimulation, type LabDocument } from '@/lib/simulation/search';
+import { documentChunks, searchSimulation } from '@/lib/simulation/search';
 
 const RetrievalCanvas = dynamic(() => import('@/components/molecules/retrieval-canvas'), {
   ssr: false,

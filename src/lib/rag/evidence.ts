@@ -1,16 +1,6 @@
-import { z } from 'zod';
+import { sourcesSchema } from '@/schemas/evidence.schema';
 import type { Source } from '@/types';
 import type { serverClient } from '@/lib/supabase/server';
-
-const sourceSchema = z.object({
-  id: z.string().uuid(),
-  document_id: z.string().uuid(),
-  name: z.string().min(1),
-  content: z.string().min(1),
-  version: z.number().int().positive(),
-  updated_at: z.string().datetime({ offset: true }),
-  similarity: z.number().finite(),
-});
 
 /** Recheck RLS-visible document and chunk metadata immediately before model use. */
 export async function revalidateEvidence(
@@ -18,7 +8,7 @@ export async function revalidateEvidence(
   sources: Source[],
   workspaceId: string,
 ): Promise<Source[]> {
-  const parsed = z.array(sourceSchema).safeParse(sources);
+  const parsed = sourcesSchema.safeParse(sources);
   if (!parsed.success) throw new Error('Retrieved source metadata is invalid. Please try again.');
   if (!sources.length) return [];
   const documentIds = [...new Set(sources.map((source) => source.document_id))];

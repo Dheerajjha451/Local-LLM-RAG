@@ -1,7 +1,7 @@
 import { requireWorkspace } from '@/lib/supabase/workspace';
 import { serverClient } from '@/lib/supabase/server';
 import { embed, streamAnswer, resolveQuestion } from '@/lib/rag/models';
-import { chatRequestSchema } from '@/lib/rag/conversation';
+import { chatRequestSchema } from '@/schemas/chat.schema';
 import { errorResponse } from '@/lib/errors';
 import { verifyCitations } from '@/lib/rag/citation-verification';
 import { revalidateEvidence } from '@/lib/rag/evidence';

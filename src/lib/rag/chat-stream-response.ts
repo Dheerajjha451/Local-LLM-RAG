@@ -1,6 +1,6 @@
 import type { Source } from '@/types';
-import type { CitationReport } from './citation-verification';
-import type { ChatStreamEvent } from './chat-stream';
+import type { CitationReport } from '@/types/rag';
+import type { ChatStreamEvent } from '@/types/chat';
 
 /** Send sources first, then incremental model output; report errors after headers are sent. */
 export function chatStreamResponse(

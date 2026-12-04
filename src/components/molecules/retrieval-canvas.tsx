@@ -1,4 +1,6 @@
 'use client';
+
+import type { LabDocument } from '@/types/simulation';
 import { useEffect } from 'react';
 import {
   Background,
@@ -11,7 +13,7 @@ import {
   type Node,
   type Edge,
 } from '@xyflow/react';
-import { documentChunks, type LabDocument } from '@/lib/simulation/search';
+import { documentChunks } from '@/lib/simulation/search';
 import '@xyflow/react/dist/style.css';
 
 type Props = {

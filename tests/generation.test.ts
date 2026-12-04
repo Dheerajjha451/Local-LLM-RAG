@@ -1,10 +1,7 @@
+import type { GenerationMessage } from '../src/types/rag';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  continueTruncatedGeneration,
-  looksVisiblyIncomplete,
-  type GenerationMessage,
-} from '../src/lib/rag/generation';
+import { continueTruncatedGeneration, looksVisiblyIncomplete } from '../src/lib/rag/generation';
 
 const messages: GenerationMessage[] = [{ role: 'user', content: 'Question' }];
 async function collect(generator: AsyncIterable<string>) {

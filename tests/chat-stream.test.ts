@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readChatStream, type ChatStreamEvent } from '../src/lib/rag/chat-stream';
+import { readChatStream } from '../src/lib/rag/chat-stream';
+import type { ChatStreamEvent } from '../src/types/chat';
 import { chatStreamResponse } from '../src/lib/rag/chat-stream-response';
 
 const source = {

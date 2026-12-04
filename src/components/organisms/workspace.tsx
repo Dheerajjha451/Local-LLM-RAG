@@ -44,9 +44,7 @@ import { ACCEPTED_FILES } from '@/constants';
 import { useUI } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import type { Document } from '@/types';
-
-type WorkspaceInfo = { id: string; name: string; role: 'admin' | 'member' };
-type DocumentsResponse = { documents: Document[]; userId: string; email: string | null };
+import type { WorkspaceInfo, DocumentsResponse } from '@/types/workspace';
 
 async function api(url: string, init?: RequestInit) {
   const response = await fetch(url, init);

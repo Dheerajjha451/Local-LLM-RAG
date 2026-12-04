@@ -4,17 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Bot, Send, LoaderCircle, RotateCcw, Square } from 'lucide-react';
 import { Streamdown } from 'streamdown';
-import type { ChatResponse } from '@/types';
+import type { ChatTurn } from '@/types/chat';
 import { formatDocumentDateTime } from '@/helpers/format-document-date';
 import { readChatStream } from '@/lib/rag/chat-stream';
-
-type Turn = {
-  id: string;
-  question: string;
-  response?: ChatResponse;
-  error?: string;
-  complete?: boolean;
-};
 
 export function AssistantChat({
   signedIn,
@@ -24,7 +16,7 @@ export function AssistantChat({
   workspaceId: string;
 }) {
   const [question, setQuestion] = useState('');
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [pending, setPending] = useState(false);
   const [headerTarget, setHeaderTarget] = useState<HTMLElement | null>(null);
   useEffect(() => {

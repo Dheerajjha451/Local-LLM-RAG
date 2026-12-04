@@ -1,43 +1,13 @@
 import { createHash } from 'node:crypto';
 import { File } from 'node:buffer';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { z } from 'zod';
+import type { IngestionStage, Job } from '../../types/ingestion';
 import { extractText } from '../rag/extract';
 import { sanitizeText } from '../rag/text';
 import { chunkText } from '../rag/chunk';
 import { classifyDocument } from '../rag/topic';
-import { describeIngestionFailure, type IngestionStage } from './diagnostics';
+import { describeIngestionFailure } from './diagnostics';
 
-export const jobSchema = z
-  .object({
-    id: z.string().uuid(),
-    document_id: z.string().uuid(),
-    workspace_id: z.string().uuid(),
-    owner_id: z.string().uuid(),
-    version: z.number().int().positive(),
-    filename: z.string().min(1).max(1000),
-    content_hash: z.string().regex(/^[0-9a-f]{64}$/),
-    content_type: z.string().max(200),
-    object_path: z.string().min(1),
-    lease_token: z.string().uuid(),
-  })
-  .refine(
-    (job) => job.object_path.startsWith(`${job.workspace_id}/${job.owner_id}/`),
-    'Invalid staged file path',
-  );
-
-export type Job = {
-  id: string;
-  document_id: string;
-  workspace_id: string;
-  owner_id: string;
-  version: number;
-  filename: string;
-  content_hash: string;
-  content_type: string;
-  object_path: string;
-  lease_token: string;
-};
 class PermanentIngestionError extends Error {}
 
 export async function cleanupObjects(db: SupabaseClient) {

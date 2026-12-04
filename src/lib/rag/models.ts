@@ -1,7 +1,7 @@
 import { ChatOllama, OllamaEmbeddings } from '@langchain/ollama';
 import { normalizeRewrittenQuestion } from '@/lib/rag/conversation';
-import type { ConflictReport } from '@/lib/rag/conflicts';
-import { continueTruncatedGeneration, type GenerationMessage } from '@/lib/rag/generation';
+import type { ConflictReport, GenerationMessage } from '@/types/rag';
+import { continueTruncatedGeneration } from '@/lib/rag/generation';
 
 const EMBEDDING_DIMENSIONS = 384;
 // LangChain's implicit tracing can capture document text. This app uses only the

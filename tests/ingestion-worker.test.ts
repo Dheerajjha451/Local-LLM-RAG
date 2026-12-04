@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { jobSchema, processJob, type Job } from '../src/lib/ingestion/worker';
+import { processJob } from '../src/lib/ingestion/worker';
+import { jobSchema } from '../src/schemas/ingestion.schema';
+import type { Job } from '../src/types/ingestion';
 
 const owner = '10000000-0000-4000-8000-000000000001';
 const workspace = '20000000-0000-4000-8000-000000000002';

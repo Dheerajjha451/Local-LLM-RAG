@@ -1,4 +1,4 @@
-export type GenerationMessage = { role: 'system' | 'user' | 'assistant'; content: string };
+import type { GenerationMessage } from '@/types/rag';
 type ModelChunk = { message: { content: string }; done?: boolean; done_reason?: string };
 
 /** Detect only clear formatting truncation; complete prose without punctuation is allowed. */

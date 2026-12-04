@@ -1,5 +1,4 @@
-export type IngestionStage =
-  'lease' | 'download' | 'extract' | 'chunk' | 'embed' | 'stage' | 'taxonomy' | 'publish';
+import type { IngestionStage } from '../../types/ingestion';
 
 /** Fixed descriptions only: provider errors may contain filenames, credentials or document text. */
 export function describeIngestionFailure(stage: IngestionStage, error: unknown): string {

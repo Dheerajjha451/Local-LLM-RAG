@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chatRequestSchema, normalizeRewrittenQuestion } from '../src/lib/rag/conversation';
+import { normalizeRewrittenQuestion } from '../src/lib/rag/conversation';
+import { chatRequestSchema } from '../src/schemas/chat.schema';
 
 const workspaceId = '30000000-0000-4000-8000-000000000003';
 

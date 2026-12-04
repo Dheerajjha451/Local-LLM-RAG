@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { documentChunks, searchSimulation, type LabDocument } from '../src/lib/simulation/search';
+import { documentChunks, searchSimulation } from '../src/lib/simulation/search';
+import type { LabDocument } from '../src/types/simulation';
 const document: LabDocument = {
   id: 'policy',
   name: 'Policy',

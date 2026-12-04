@@ -1,14 +1,7 @@
 import MiniSearch from 'minisearch';
 import { chunkText } from '@/lib/rag/chunk';
 
-export type LabDocument = {
-  id: string;
-  name: string;
-  text: string;
-  shared: boolean;
-  phase: number;
-};
-export type LabChunk = { id: string; documentId: string; name: string; content: string };
+import type { LabDocument, LabChunk } from '@/types/simulation';
 
 export function documentChunks(document: LabDocument): LabChunk[] {
   return chunkText(document.text).map((content, index) => ({

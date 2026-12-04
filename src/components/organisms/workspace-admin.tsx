@@ -13,13 +13,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { WorkspaceInvite } from '@/components/organisms/workspace-invite';
 import { WorkspaceAnalytics } from '@/components/organisms/workspace-analytics';
+import type { WorkspaceMember } from '@/types/workspace';
 
-type Member = {
-  user_id: string;
-  email: string | null;
-  role: 'admin' | 'member';
-  joined_at: string;
-};
 async function request(url: string, init?: RequestInit) {
   const response = await fetch(url, init);
   const body = await response.json();
@@ -28,8 +23,8 @@ async function request(url: string, init?: RequestInit) {
 }
 export function WorkspaceAdmin({ workspaceId }: { workspaceId: string }) {
   const client = useQueryClient();
-  const [selected, setSelected] = useState<Member | null>(null);
-  const members = useQuery<{ members: Member[]; currentUserId: string }>({
+  const [selected, setSelected] = useState<WorkspaceMember | null>(null);
+  const members = useQuery<{ members: WorkspaceMember[]; currentUserId: string }>({
     queryKey: ['workspace-members', workspaceId],
     queryFn: () =>
       request(`/api/workspaces/members?workspaceId=${encodeURIComponent(workspaceId)}`),

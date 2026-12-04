@@ -1,19 +1,12 @@
 import { readFile } from 'node:fs/promises';
-import { z } from 'zod';
+import { retrievalEvaluationDatasetSchema } from '../src/schemas/evaluation.schema';
 import { retrievalMetrics } from '../src/lib/rag/evaluation';
-
-const rowSchema = z.object({
-  id: z.string().min(1),
-  relevant: z.array(z.string().min(1)),
-  retrieved: z.array(z.string().min(1)),
-});
-const datasetSchema = z.array(rowSchema).min(1);
 
 async function main() {
   const [path, cutoff = '5'] = process.argv.slice(2);
   if (!path) throw new Error('Usage: npm run evaluate:retrieval -- <results.json> [k]');
   const k = Number(cutoff);
-  const rows = datasetSchema.parse(JSON.parse(await readFile(path, 'utf8')));
+  const rows = retrievalEvaluationDatasetSchema.parse(JSON.parse(await readFile(path, 'utf8')));
   const results = rows.map((row) => ({
     id: row.id,
     ...retrievalMetrics(row.retrieved, row.relevant, k),

@@ -1,7 +1,8 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import * as nextEnv from '@next/env';
 import { createClient } from '@supabase/supabase-js';
-import { cleanupObjects, jobSchema, processJob } from '../src/lib/ingestion/worker';
+import { cleanupObjects, processJob } from '../src/lib/ingestion/worker';
+import { jobSchema } from '../src/schemas/ingestion.schema';
 import { instrument } from '../src/lib/observability/telemetry';
 import { startTelemetry, stopTelemetry } from '../src/lib/observability/start';
 

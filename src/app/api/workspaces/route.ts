@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { createWorkspaceSchema } from '@/schemas/workspace.schema';
 import { NextResponse } from 'next/server';
 import { serverClient } from '@/lib/supabase/server';
 import { errorResponse } from '@/lib/errors';
@@ -38,9 +38,7 @@ export async function POST(request: Request) {
       error: authError,
     } = await db.auth.getUser();
     if (authError || !user) return errorResponse(new Error('Please sign in.'), 401);
-    const parsed = z
-      .object({ name: z.string().trim().min(1).max(100) })
-      .safeParse(await request.json());
+    const parsed = createWorkspaceSchema.safeParse(await request.json());
     if (!parsed.success)
       return errorResponse(new Error('Enter a workspace name of up to 100 characters.'), 400);
     const { data, error } = await db.rpc('create_workspace', { workspace_name: parsed.data.name });

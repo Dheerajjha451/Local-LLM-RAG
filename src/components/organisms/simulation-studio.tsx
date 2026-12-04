@@ -1,9 +1,11 @@
 'use client';
+
+import type { LabDocument } from '@/types/simulation';
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { examples, pipelineDetails } from '@/constants/simulation';
-import { documentChunks, searchSimulation, type LabDocument } from '@/lib/simulation/search';
+import { documentChunks, searchSimulation } from '@/lib/simulation/search';
 const Flow = dynamic(() => import('@/components/molecules/process-flow'), {
   ssr: false,
   loading: () => <div className="process-canvas">Loading diagram…</div>,

@@ -1,9 +1,8 @@
 import { requireWorkspace } from '@/lib/supabase/workspace';
-import { z } from 'zod';
+import { documentAccessSchema } from '@/schemas/document.schema';
 import { NextResponse } from 'next/server';
 import { serverClient } from '@/lib/supabase/server';
 import { errorResponse } from '@/lib/errors';
-const schema = z.object({ userId: z.string().uuid(), workspaceId: z.string().uuid() });
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const db = await serverClient();
@@ -11,7 +10,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       data: { user },
     } = await db.auth.getUser();
     if (!user) return errorResponse(new Error('Please sign in.'), 401);
-    const { userId, workspaceId: requestedWorkspace } = schema.parse(await request.json());
+    const { userId, workspaceId: requestedWorkspace } = documentAccessSchema.parse(
+      await request.json(),
+    );
     const workspaceId = await requireWorkspace(db, user.id, requestedWorkspace);
     const { id } = await params;
     const { data: document, error: documentError } = await db
@@ -37,7 +38,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       data: { user },
     } = await db.auth.getUser();
     if (!user) return errorResponse(new Error('Please sign in.'), 401);
-    const { userId, workspaceId: requestedWorkspace } = schema.parse(await request.json());
+    const { userId, workspaceId: requestedWorkspace } = documentAccessSchema.parse(
+      await request.json(),
+    );
     const workspaceId = await requireWorkspace(db, user.id, requestedWorkspace);
     const { id } = await params;
     const { data: document, error: documentError } = await db

@@ -1,8 +1,6 @@
-import { z } from 'zod';
+import { workspaceIdSchema } from '@/schemas/workspace.schema';
 import { AppError } from '@/lib/errors';
 import type { serverClient } from './server';
-
-export const workspaceIdSchema = z.string().uuid();
 
 /** Scope comes from the request, but membership is always verified using the caller's JWT. */
 export async function requireWorkspace(

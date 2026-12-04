@@ -1,15 +1,7 @@
 import type { Source } from '@/types';
 
-export type ClaimCheck = {
-  claim: string;
-  citations: number[];
-  status: 'appears-supported' | 'needs-review' | 'uncited' | 'invalid-citation' | 'not-checked';
-};
-export type CitationReport = {
-  status: 'complete' | 'partial' | 'unavailable' | 'disabled';
-  claims: ClaimCheck[];
-  truncated: boolean;
-};
+import type { ClaimCheck, CitationReport, NliPair } from '@/types/rag';
+
 type Pair = { premise: string; hypothesis: string; claimIndex: number };
 
 /** Split prose conservatively; extraction and NLI are heuristic, not formal verification. */
@@ -91,7 +83,6 @@ async function classifier() {
   return classifierPromise;
 }
 
-export type NliPair = { premise: string; hypothesis: string };
 /** Shared local model; output order is contradiction, entailment, neutral. */
 export async function scoreNliPairs(pairs: NliPair[]): Promise<number[][]> {
   const { tokenizer, model } = await classifier();

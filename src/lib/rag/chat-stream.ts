@@ -1,17 +1,4 @@
-import type { Source } from '@/types';
-import type { CitationReport } from './citation-verification';
-
-export type ChatStreamEvent =
-  | {
-      type: 'sources';
-      sources: Source[];
-      ranking?: 'applied' | 'disabled' | 'fallback' | 'not-needed';
-    }
-  | { type: 'delta'; text: string }
-  | { type: 'citation-checking' }
-  | { type: 'citation-check'; report: CitationReport }
-  | { type: 'error'; message: string }
-  | { type: 'done' };
+import type { ChatStreamEvent } from '@/types/chat';
 
 /** Parse newline-delimited JSON across arbitrary UTF-8 and network chunk boundaries. */
 export async function readChatStream(

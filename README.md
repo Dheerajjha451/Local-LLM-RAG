@@ -86,7 +86,7 @@ npm run format:check
 npm run build
 ```
 
-Run a build alongside a development server with `NEXT_BUILD_DIR=.next-build npm run build`. The code is organized under `src/app`, `src/components`, `src/lib`, `src/constants`, `src/helpers`, `src/store`, and `src/styles`. See [LEARN.md](LEARN.md), [architecture](docs/architecture.md), and [capability inventory](docs/rag-status.md).
+Run a build alongside a development server with `NEXT_BUILD_DIR=.next-build npm run build`. The code is organized under `src/app`, `src/components`, `src/lib`, `src/constants`, `src/helpers`, `src/schemas`, `src/types`, `src/store`, and `src/styles`. Zod schemas are grouped by domain in `src/schemas`, with validation performed at the relevant request, worker, or retrieval boundary. Shared types are grouped by domain in `src/types`; types derived from a schema use Zod inference. See [LEARN.md](LEARN.md), [architecture](docs/architecture.md), and [capability inventory](docs/rag-status.md).
 
 ## License
 

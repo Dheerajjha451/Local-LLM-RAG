@@ -1,15 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
-import { z } from 'zod';
+import { workspaceInvitationSchema } from '@/schemas/workspace.schema';
 import { serverClient } from '@/lib/supabase/server';
 import { requireWorkspace } from '@/lib/supabase/workspace';
 import { errorResponse } from '@/lib/errors';
 
-const schema = z.object({
-  workspaceId: z.string().uuid(),
-  email: z.string().trim().email().max(320),
-});
 export async function POST(request: Request) {
   const db = await serverClient();
   try {
@@ -17,7 +13,7 @@ export async function POST(request: Request) {
       data: { user },
     } = await db.auth.getUser();
     if (!user) return errorResponse(new Error('Please sign in.'), 401);
-    const input = schema.safeParse(await request.json());
+    const input = workspaceInvitationSchema.safeParse(await request.json());
     if (!input.success) return errorResponse(new Error('Enter a valid email address.'), 400);
     const workspaceId = await requireWorkspace(db, user.id, input.data.workspaceId);
     const { data: member, error: membershipError } = await db

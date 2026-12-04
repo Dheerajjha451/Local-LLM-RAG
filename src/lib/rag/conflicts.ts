@@ -1,11 +1,6 @@
 import type { Source } from '@/types';
-import { scoreNliPairs, type NliPair } from './citation-verification';
-
-export type ConflictReport = {
-  status: 'possible-conflict' | 'no-conflict-detected' | 'unavailable' | 'not-enough-sources';
-  pairs: { first: number; second: number; firstText: string; secondText: string }[];
-  truncated: boolean;
-};
+import { scoreNliPairs } from './citation-verification';
+import type { ConflictReport, NliPair } from '@/types/rag';
 
 /** This limited model comparison finds possible disagreements; it cannot prove sources agree. */
 export async function detectConflicts(
