@@ -29,7 +29,7 @@ export function CreateWorkspace() {
     onError: (error: Error) => toast.error(error.message),
   });
   return (
-    <section className="panel setting-card">
+    <section className="panel setting-card workspace-create">
       <h2>Create a workspace</h2>
       <p>You will be its administrator.</p>
       <form

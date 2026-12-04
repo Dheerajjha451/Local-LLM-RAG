@@ -56,12 +56,17 @@ export function WorkspaceAdmin({ workspaceId }: { workspaceId: string }) {
           <p>Invite members and manage workspace access.</p>
         </div>
       </div>
-      <div className="settings-grid">
+      <div className="settings-grid admin-grid">
         <WorkspaceInvite workspaceId={workspaceId} />
-        <section className="panel setting-card">
+        <section className="panel setting-card admin-members">
           <h2>Members</h2>
           {members.isLoading ? (
-            <p>Loading members…</p>
+            <div className="admin-member-skeleton" role="status" aria-label="Loading members">
+              <span className="admin-skeleton-line" />
+              <span className="admin-skeleton-line short" />
+              <span className="admin-skeleton-line" />
+              <span className="admin-skeleton-line short" />
+            </div>
           ) : members.isError ? (
             <p className="error">Could not load members.</p>
           ) : (

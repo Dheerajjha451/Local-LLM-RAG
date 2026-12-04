@@ -204,9 +204,7 @@ function Dashboard() {
             <Layers3 size={21} />
           </div>
           <div>
-            <b>
-              context<span>.</span>
-            </b>
+            <b>context</b>
             <small>DOCUMENTS</small>
           </div>
         </div>

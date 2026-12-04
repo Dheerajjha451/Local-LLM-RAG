@@ -24,10 +24,25 @@ export function WorkspaceAnalytics({ workspaceId }: { workspaceId: string }) {
     },
   });
   if (analytics.isLoading)
-    return <section className="panel setting-card">Loading analytics…</section>;
+    return (
+      <section className="panel setting-card taxonomy-analytics analytics-loading" aria-busy="true">
+        <h2>Topics and retrieval</h2>
+        <div role="status" aria-label="Loading analytics" className="analytics-skeleton">
+          <span className="admin-skeleton-line" />
+          <span className="admin-skeleton-line short" />
+          {Array.from({ length: 6 }, (_, index) => (
+            <div className="analytics-skeleton-row" key={index}>
+              <span className="admin-skeleton-line" />
+              <span className="admin-skeleton-line" />
+              <span className="admin-skeleton-line" />
+            </div>
+          ))}
+        </div>
+      </section>
+    );
   if (analytics.isError)
     return (
-      <section className="panel setting-card" role="alert">
+      <section className="panel setting-card taxonomy-analytics" role="alert">
         Could not load analytics. Apply the latest database migration and retry.{' '}
         <button className="text-link" onClick={() => analytics.refetch()}>
           Retry

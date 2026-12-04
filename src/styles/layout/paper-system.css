@@ -1,0 +1,566 @@
+/* Shared paper system for the workspace, authentication and the RAG lab. */
+:root {
+  --ink: #141416;
+  --muted: #77756e;
+  --line: #dedcd6;
+  --purple: #2b36ff;
+  --lavender: #edeeff;
+  --bg: #e7e5e0;
+}
+body {
+  color: var(--ink);
+  background: var(--bg);
+  font-family: 'Geist', system-ui, sans-serif;
+}
+h1,
+h2,
+h3,
+b,
+strong {
+  font-family: 'Geist', system-ui, sans-serif;
+}
+h1,
+h2,
+h3 {
+  font-weight: 500;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 2px solid #2b36ff;
+  outline-offset: 3px;
+}
+.app-shell {
+  background: #e7e5e0;
+}
+.app-shell .sidebar {
+  background: #f3f2ee;
+  border-color: #d9d7d0;
+  padding-top: 26px;
+}
+.app-shell .brand-mark {
+  background: #2b36ff;
+  color: white;
+  border-radius: 11px;
+}
+.app-shell .brand b span {
+  color: #2b36ff;
+}
+.app-shell .workspace-label,
+.app-shell .eyebrow,
+.app-shell .section-kicker {
+  color: #8b887f;
+  font-family: 'Geist Mono', monospace;
+  font-weight: 400;
+}
+.app-shell .workspace-icon,
+.app-shell .file-icon,
+.app-shell .sparkle-icon,
+.app-shell .empty-icon {
+  background: #ededff;
+  color: #2b36ff;
+}
+.app-shell .workspace-select {
+  border-color: #dedcd6;
+}
+.app-shell .workspace-select select:focus-visible {
+  outline-color: #2b36ff;
+}
+.app-shell .nav-item {
+  color: #77756e;
+  border-radius: 10px;
+  font-weight: 500;
+}
+.app-shell .nav-item:hover {
+  background: #e9e8e2;
+  color: #141416;
+}
+.app-shell .nav-item.active {
+  color: #2b36ff;
+  background: #e5e5ff;
+}
+.app-shell .nav-item span {
+  color: #2b36ff;
+}
+.app-shell .profile {
+  border-color: #dedcd6;
+}
+.app-shell .avatar {
+  background: #dfdfed;
+  color: #33337a;
+}
+.app-shell .topbar {
+  background: #f3f2ee;
+  border-color: #d9d7d0;
+  color: #8b887f;
+}
+.app-shell .topbar b {
+  color: #141416;
+}
+.app-shell .main {
+  background: #e7e5e0;
+}
+.app-shell .page-heading h1 {
+  font-size: clamp(30px, 3vw, 42px);
+  letter-spacing: -0.05em;
+  font-weight: 400;
+}
+.app-shell .page-heading p,
+.app-shell p {
+  color: #77756e;
+}
+.app-shell .button {
+  border-radius: 999px;
+  padding: 11px 18px;
+  font-weight: 500;
+}
+.app-shell .button-primary {
+  background: #2b36ff;
+  color: #fff;
+  box-shadow: none;
+}
+.app-shell .button-primary:hover {
+  background: #1c27d9;
+}
+.app-shell .button-secondary {
+  background: #f8f7f4;
+  border-color: #d5d3cd;
+  color: #292925;
+}
+.app-shell .button-secondary:hover,
+.app-shell .icon-button:hover {
+  background: #e7e7ff;
+  color: #2b36ff;
+}
+.app-shell .stat-card,
+.app-shell .panel,
+.app-shell .pipeline {
+  background: #f8f7f4;
+  border: 1px solid #1414160d;
+  border-radius: 22px;
+  box-shadow:
+    0 0 0 1px #14141605,
+    inset 0 1px #fff,
+    0 22px 35px -34px #28221459;
+}
+.app-shell .stat-card {
+  min-height: 138px;
+  padding: 20px;
+}
+.app-shell .stat-top {
+  color: #77756e;
+}
+.app-shell .stat-top svg {
+  color: #2b36ff;
+}
+.app-shell .stat-card strong {
+  font-size: 32px;
+  font-weight: 300;
+  letter-spacing: -0.05em;
+}
+.app-shell .stat-card p {
+  color: #8b887f;
+  font-family: 'Geist Mono', monospace;
+  font-size: 10px;
+}
+.app-shell .text-link,
+.app-shell .setting-card > svg {
+  color: #2b36ff;
+}
+.app-shell .source-row,
+.app-shell .list-toolbar,
+.app-shell .setting-row {
+  border-color: #e4e2dc;
+}
+.app-shell .search,
+.app-shell .search input,
+.app-shell .setting-card input {
+  background: #fff;
+  border-color: #d8d6cf;
+  color: #141416;
+}
+.app-shell .count {
+  background: #ededff;
+  color: #2b36ff;
+}
+.app-shell .badge-success {
+  color: #2a6750;
+  background: #e2eee6;
+}
+.app-shell .badge-warning {
+  color: #8a631c;
+  background: #f5edda;
+}
+.app-shell .modal,
+.dialog-content {
+  background: #f8f7f4;
+  border-radius: 22px;
+}
+.app-shell .assistant-avatar {
+  background: #ededff;
+  color: #2b36ff;
+  border-radius: 12px;
+}
+.app-shell .user-message {
+  color: #242546;
+  background: #e4e5ff;
+  border-radius: 18px 18px 5px 18px;
+}
+.app-shell .assistant-composer {
+  background: #f8f7f4;
+  border-color: #d9d7d0;
+  border-radius: 20px;
+  box-shadow: 0 14px 30px #2822140b;
+}
+.app-shell .assistant-composer textarea {
+  color: #141416;
+  background: transparent;
+}
+.app-shell .assistant-composer button {
+  background: #2b36ff;
+  color: #fff;
+}
+.app-shell .assistant-sources {
+  border-color: #dcdad3;
+  border-radius: 14px;
+}
+.app-shell .assistant-sources summary {
+  color: #2b36ff;
+}
+.app-shell .assistant-sources article {
+  border-color: #e4e2dc;
+}
+.app-shell .markdown p {
+  color: #141416;
+}
+.app-shell .markdown pre {
+  background: #141416;
+}
+.app-shell .markdown th,
+.app-shell .markdown td {
+  border-color: #d9d7d0;
+}
+.app-shell .architecture-guide .landing-kicker,
+.app-shell .map-node svg,
+.app-shell .stage-list article > div {
+  color: #2b36ff;
+}
+.app-shell .stage-list article > div {
+  background: #ededff;
+}
+.app-shell .map-node {
+  background: #f8f7f4;
+  border-color: #dedcd6;
+  border-radius: 16px;
+}
+.app-shell .model-card {
+  background: #17171b;
+  border-radius: 22px;
+}
+.app-shell .guide-note {
+  color: #d8d9ff;
+}
+.auth-page {
+  background: #e7e5e0;
+  color: #141416;
+  font-family: 'Geist', system-ui, sans-serif;
+}
+.auth-brand {
+  color: #141416;
+  font:
+    700 22px 'Geist',
+    system-ui,
+    sans-serif;
+}
+.auth-brand span,
+.auth-page .button-primary {
+  background: #2b36ff;
+}
+.auth-layout {
+  background: #f8f7f4;
+  border: 1px solid #1414160d;
+  border-radius: 28px;
+  box-shadow: 0 25px 45px -35px #28221460;
+}
+.auth-card h1 {
+  font-weight: 400;
+  letter-spacing: -0.05em;
+}
+.auth-eyebrow,
+.auth-aside span {
+  color: #2b36ff !important;
+  font-family: 'Geist Mono', monospace;
+}
+.auth-aside {
+  background: #dedee9;
+}
+.auth-aside h2 {
+  font-weight: 400;
+}
+.auth-aside p {
+  color: #6f6e76;
+}
+.auth-card input,
+.setting-card form input {
+  border-color: #d8d6cf;
+  background: #fff;
+}
+.auth-card input:focus {
+  border-color: #2b36ff;
+  box-shadow: 0 0 0 3px #2b36ff1a;
+}
+.auth-switch {
+  border-color: #dedcd6;
+  color: #77756e;
+}
+.auth-switch a {
+  color: #2b36ff;
+}
+.auth-page .button {
+  border-radius: 999px;
+}
+.studio {
+  background: #e7e5e0;
+  color: #141416;
+  font-family: 'Geist', system-ui, sans-serif;
+}
+.studio a {
+  color: #2b36ff;
+}
+.studio-intro h1 {
+  font-weight: 400;
+  letter-spacing: -0.05em;
+}
+.studio-intro span,
+.studio-section-head span,
+.studio-output > div > span,
+.studio-current span,
+.sim-head div > span,
+.sim-current > span,
+.sim-graph-head span,
+.sim-result-heading span {
+  color: #2b36ff;
+  font-family: 'Geist Mono', monospace;
+}
+.studio p,
+.studio-intro p {
+  color: #77756e;
+}
+.studio-disclosure {
+  background: #f5f4f0;
+  border-color: #dedcd6;
+  color: #66645e;
+  border-radius: 12px;
+}
+.sim-workspace {
+  background: #f8f7f4;
+  border-color: #d5d3cd;
+  border-radius: 22px;
+}
+.sim-controls,
+.sim-results-column {
+  background: #f2f1ed;
+  border-color: #dfddd6;
+}
+.sim-documents button {
+  background: #f8f7f4;
+  border-color: #dedcd6;
+  color: #141416;
+  border-radius: 11px;
+}
+.sim-documents button.selected {
+  border-color: #2b36ff;
+  background: #ededff;
+  box-shadow: inset 3px 0 #2b36ff;
+}
+.sim-documents span,
+.sim-documents small,
+.sim-head > span,
+.sim-graph-head small {
+  color: #8b887f;
+}
+.sim-controls input:not([type='checkbox']),
+.sim-controls select {
+  background: #fff;
+  border-color: #d8d6cf;
+  color: #141416;
+}
+.sim-buttons button {
+  background: #2b36ff;
+  border-color: #2b36ff;
+  color: white;
+  border-radius: 999px;
+}
+.sim-buttons button + button {
+  background: #f8f7f4;
+  color: #2b36ff;
+}
+.sim-reset {
+  color: #2b36ff;
+}
+.sim-query,
+.sim-vector,
+.sim-response,
+.sim-main pre {
+  background: #ededea;
+  color: #30302d;
+}
+.sim-current,
+.sim-retrieval-summary,
+.sim-main details {
+  border-color: #dedcd6;
+}
+.sim-main .lab-canvas {
+  border-color: #dedcd6;
+}
+.process-node.active {
+  border-color: #2b36ff;
+  background: #ededff;
+  box-shadow: 5px 7px 0 #2b36ff22;
+}
+.process-node.complete {
+  border-color: #aaaafe;
+}
+.process-node {
+  background: #f8f7f4;
+  border-color: #d9d7d0;
+  color: #141416;
+}
+.topic-bar {
+  background: #dedde8;
+}
+.topic-bar i {
+  background: #2b36ff;
+}
+@media (max-width: 700px) {
+  .app-shell .page-heading h1 {
+    font-size: 30px;
+  }
+  .app-shell .sidebar.mobile-open {
+    background: #f3f2ee;
+  }
+  .auth-layout {
+    border-radius: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell *,
+  .studio *,
+  .auth-page * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+.studio .process-canvas,
+.studio .lab-canvas {
+  background: #17171b;
+}
+.studio .process-node small,
+.studio .process-node span {
+  color: #77756e;
+}
+.studio .process-node.active small,
+.studio .process-node.active span {
+  color: #454580;
+}
+.studio .lab-node {
+  background: #f8f7f4;
+  border-color: #d9d7d0;
+  color: #141416;
+}
+.studio .lab-node small {
+  color: #77756e;
+}
+.studio .lab-node.matched {
+  background: #ededff;
+  border-color: #2b36ff;
+}
+.studio .process-canvas .react-flow__controls-button,
+.studio .lab-canvas .react-flow__controls-button {
+  background: #f8f7f4 !important;
+  color: #141416 !important;
+  fill: #141416 !important;
+  border-color: #c9c7c0 !important;
+}
+.studio .process-canvas .react-flow__controls-button svg,
+.studio .lab-canvas .react-flow__controls-button svg {
+  fill: #141416 !important;
+}
+.studio :focus-visible {
+  outline-color: #2b36ff;
+}
+.dialog-content .dialog-icon:not(.dialog-danger) {
+  background: #ededff;
+  color: #2b36ff;
+}
+/* Separate the workspace creation panel from the settings grid at every width. */
+.app-shell .settings-grid + .workspace-create {
+  margin-top: 24px;
+}
+/* Keep administration cards stable while their data loads. */
+.app-shell .admin-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+}
+.app-shell .admin-grid > .setting-card {
+  min-width: 0;
+  min-height: 260px;
+}
+.app-shell .taxonomy-analytics {
+  min-width: 0;
+  margin-top: 24px;
+}
+.app-shell .analytics-loading {
+  min-height: 360px;
+}
+.app-shell .admin-members .setting-row {
+  align-items: flex-start;
+  gap: 16px;
+}
+.app-shell .admin-members .setting-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-shell .admin-members .setting-row button {
+  flex: none;
+}
+.admin-member-skeleton,
+.analytics-skeleton {
+  display: grid;
+  gap: 12px;
+  padding-top: 24px;
+}
+.admin-skeleton-line {
+  display: block;
+  width: 100%;
+  height: 12px;
+  border-radius: 6px;
+  background: #e5e3dd;
+}
+.admin-skeleton-line.short {
+  width: 48%;
+}
+.analytics-skeleton-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr);
+  gap: 12px;
+  padding-top: 8px;
+}
+@media (max-width: 700px) {
+  .app-shell .admin-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell .admin-grid > .setting-card {
+    min-height: 0;
+  }
+  .analytics-skeleton-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
