@@ -1337,3 +1337,29 @@
     transform: translateY(0);
   }
 }
+
+.paper-landing .paper-github-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 14px 20px;
+  border: 1px solid #a5a39d;
+  border-radius: 100px;
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    border-color 200ms ease,
+    background-color 200ms ease,
+    transform 200ms ease;
+}
+.paper-landing .paper-github-button:hover {
+  border-color: #141416;
+  background: #f8f7f4;
+  transform: translateY(-2px);
+}
+.paper-landing .paper-github-button:focus-visible {
+  outline: 2px solid #2b36ff;
+  outline-offset: 3px;
+}

@@ -34,15 +34,15 @@ Question → workspace + document ACL → BM25 + vector search → rank fusion �
 
 The worker retries transient failures with leased jobs. A previous published version stays searchable while an update is processed; failed jobs are visible in the document list. Temporary originals are deleted after terminal jobs are cleaned up. Interrupted uploads with an uncertain enqueue result can leave orphaned storage objects; operators should review and clean them safely. A document cannot be deleted through the app while its job or original-file cleanup is pending.
 
-| Configuration                                                  | Purpose                                                                    |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`    | Supabase endpoint and public key; RLS enforces user permissions.           |
-| `SUPABASE_SERVICE_ROLE_KEY`                                    | Server-only credential for the trusted worker; bypasses RLS.               |
-| `APP_URL`                                                      | Public application origin for invitation links.                            |
-| `OLLAMA_HOST`                                                  | Ollama endpoint; defaults to `http://127.0.0.1:11434`.                     |
-| `OLLAMA_EMBEDDING_MODEL`, `OLLAMA_CHAT_MODEL`                  | Defaults: `all-minilm` and `qwen2.5:1.5b`.                                 |
-| `RERANK_ENABLED`, `RERANK_MODEL`                               | Optional local cross-encoder; defaults to `Xenova/ms-marco-MiniLM-L-6-v2`. |
-| `CITATION_VERIFICATION_ENABLED`, `CITATION_VERIFICATION_MODEL` | Optional local NLI heuristic; defaults to `Xenova/nli-deberta-v3-xsmall`.  |
+| Configuration                                                  | Purpose                                                                                                                                                                                                                  |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`    | Supabase endpoint and public key; RLS enforces user permissions.                                                                                                                                                         |
+| `SUPABASE_SERVICE_ROLE_KEY`                                    | Server-only credential for the trusted worker; bypasses RLS.                                                                                                                                                             |
+| `APP_URL`                                                      | Public application origin for invitation links, canonical URLs, sitemap and social previews. Set it to the public HTTPS origin before building for deployment; localhost previews cannot be fetched by social platforms. |
+| `OLLAMA_HOST`                                                  | Ollama endpoint; defaults to `http://127.0.0.1:11434`.                                                                                                                                                                   |
+| `OLLAMA_EMBEDDING_MODEL`, `OLLAMA_CHAT_MODEL`                  | Defaults: `all-minilm` and `qwen2.5:1.5b`.                                                                                                                                                                               |
+| `RERANK_ENABLED`, `RERANK_MODEL`                               | Optional local cross-encoder; defaults to `Xenova/ms-marco-MiniLM-L-6-v2`.                                                                                                                                               |
+| `CITATION_VERIFICATION_ENABLED`, `CITATION_VERIFICATION_MODEL` | Optional local NLI heuristic; defaults to `Xenova/nli-deberta-v3-xsmall`.                                                                                                                                                |
 
 The quantized reranker and NLI model download weights from Hugging Face on first use (approximately 23 MB and 87 MB respectively). Inference runs locally on the server; Ollama may be hosted separately. Changing the embedding model requires a compatible 384-dimensional model and reindexing existing documents; changing dimensions also requires a schema and index migration. Protect any remote inference endpoint because it receives document text.
 

@@ -6,6 +6,7 @@ import {
   Database,
   FileText,
   GitBranch,
+  Github,
   Layers3,
   LockKeyhole,
   Search,
@@ -181,6 +182,14 @@ export function LandingPage() {
             <Link className="paper-button" href="/app">
               Start with your documents <ArrowRight size={17} />
             </Link>
+            <a
+              className="paper-github-button"
+              href="https://github.com/Dheerajjha451/Local-LLM-RAG"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Github size={18} aria-hidden="true" /> View on GitHub
+            </a>
           </div>
           <div className="paper-hero-note">
             <span>
@@ -379,6 +388,13 @@ export function LandingPage() {
           <Link href="/app">
             Sign in <ArrowRight size={14} />
           </Link>
+          <a
+            href="https://github.com/Dheerajjha451/Local-LLM-RAG"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Github size={15} aria-hidden="true" /> GitHub
+          </a>
         </div>
       </footer>
     </main>
